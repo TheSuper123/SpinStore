@@ -12,12 +12,12 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | Liquid Glass | Not implemented | Natywne kontrolki bez osobnego wdrożenia lub testu efektów |
 | Brak opłat za SpinStore, reklam i AppCenter | Implemented | Usunięty SDK, ukryta sekcja Patreon. Zewnętrzne źródła mogą mieć własne ograniczenia |
 | SpinTunnel, automatyczny start, gotowość, cleanup, timeout VPN | Blocked | Brak źródła LocalDevVPN i potwierdzonych uprawnień. Brak sterowania VPN |
-| SpinRefresh co 5 dni, interwał 1–6, próg i odstępy ponowień | Tested | Swift na Linux, testy granic czasu |
+| SpinRefresh co 5 dni, interwał 1–6, próg i odstępy ponowień | Tested | Swift na Linuksie i macOS, testy granic czasu |
 | BGAppRefreshTask, start, powrót, anulowanie, limit czasu | Experimental | Brak testu harmonogramu iOS |
 | Refresh, Refresh All, odnowienie siebie i Skróty | Experimental | Ścieżka Classic z AltServerem, bez testu podpisu |
-| Historia, ostrzeżenia, błędy, szczegóły My Apps | Implemented | Kod powiadomień i UI, bez testu urządzenia |
-| Apple TV, identyfikacja typu, format danych | Tested | Modele, walidacja adresów i OPACK na Linux |
-| Weryfikacja poprawnego i błędnego PIN oraz błędnego wyzwania | Tested | Trzy testy XCTest z syntetycznym SRP na Linux |
+| Historia, ostrzeżenia, błędy, szczegóły My Apps | Implemented | Historia automatyczna i ręczna. Kod powiadomień i UI bez testu urządzenia |
+| Apple TV, identyfikacja typu, format danych | Tested | Modele, walidacja adresów i OPACK na Linuksie i macOS |
+| Weryfikacja poprawnego i błędnego PIN oraz błędnego wyzwania | Tested | Trzy testy XCTest z syntetycznym SRP na Linuksie i macOS |
 | Wykrywanie LAN, PIN, wiele urządzeń, usuwanie i Keychain | Experimental | Bez testu na Apple TV |
 | Instalacja tvOS, odnowienia, profile i terminy tvOS | Not implemented | Brak transportu usług instalacyjnych i podpisywania tvOS |
 | Pierwsza instalacja bez komputera z Safari | Blocked | GitHub nie zapewnia indywidualnego podpisu ani autoryzacji dystrybucji |
@@ -35,7 +35,7 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | Sprawdzanie aktualizacji GitHub | Implemented | Opcjonalne, wyłącznie metadane |
 | Automatyczne pobranie, weryfikacja i aktualizacja samego SpinStore | Not implemented | Brak zweryfikowanego kanału aktualizacji |
 | Keychain, HTTPS, brak telemetrii i automatycznej revokacji | Experimental | Kontrole statyczne, brak pełnego audytu zależności i ruchu |
-| CI macOS, jakość, kontrole bezpieczeństwa, testy, artefakty | Implemented | Workflow przygotowany. Brak potwierdzonego wykonania macOS |
+| CI macOS, jakość, kontrole bezpieczeństwa, testy, artefakty | Implemented | [Kontrole i testy parowania na macOS](https://github.com/TheSuper123/SpinStore/actions/runs/49112242499/job/151074469760) przeszły. Stan kompilacji poniżej |
 | Pakowanie i SHA-256 | Tested | Syntetyczny katalog aplikacji, sprawdzenie archiwum i odrzucenie profilu |
 | Kompilacja Apple, 64 metody AltTests, rzeczywisty IPA | Blocked | Linux bez Xcode i Apple SDK |
 | README, instalacja, licencje, zgłaszanie błędów | Implemented | Dokumenty i szablon GitHub |

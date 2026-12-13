@@ -44,6 +44,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     {
         // Register default settings before doing anything else.
         UserDefaults.registerDefaults()
+        UserDefaults.shared.set(application.alternateIconName, forKey: "spin.alternateIcon")
         
         DatabaseManager.shared.start { (error) in
             if let error = error

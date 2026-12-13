@@ -213,6 +213,7 @@ extension AltAppIconsViewController
             }
             else
             {
+                UserDefaults.shared.set(imageName, forKey: "spin.alternateIcon")
                 NotificationCenter.default.post(name: UIApplication.didChangeAppIconNotification, object: icon)
             }
         }

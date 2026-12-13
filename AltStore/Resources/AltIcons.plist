@@ -6,13 +6,13 @@
 	<array>
 		<dict>
 			<key>name</key>
-			<string>AltStore</string>
+			<string>SpinStore</string>
 			<key>imageName</key>
 			<string>AppIcon</string>
 		</dict>
 		<dict>
 			<key>name</key>
-			<string>Evil AltStore</string>
+			<string>Evil SpinStore</string>
 			<key>imageName</key>
 			<string>Evil</string>
 		</dict>
