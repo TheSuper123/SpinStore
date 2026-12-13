@@ -42,7 +42,7 @@ class InstallAppOperation: ResultOperation<InstalledApp>
         guard
             let certificate = self.context.certificate,
             let resignedApp = self.context.resignedApp,
-            let connection = self.context.installationConnection
+            let destination = self.context.installationConnection
         else { return self.finish(.failure(OperationError.invalidParameters)) }
         
         Logger.sideload.notice("Installing resigned app \(resignedApp.bundleIdentifier, privacy: .public)...")
@@ -156,6 +156,26 @@ class InstallAppOperation: ResultOperation<InstalledApp>
             
             let resignedBundleID = installedApp.resignedBundleIdentifier
             
+            let connection: ServerConnection
+            switch destination {
+            case .server(let server): connection = server
+            case .device(let client, let url):
+                guard !self.isCancelled else { return self.finish(.failure(OperationError.cancelled)) }
+                guard activeProfiles?.contains(resignedBundleID) != false else {
+                    return self.finish(.failure(SpinDeviceFailure.service))
+                }
+                Task {
+                    do {
+                        try await client.installApp(ipaURL: url, bundleIdentifier: resignedBundleID, progress: self.progress)
+                        backgroundContext.perform {
+                            installedApp.refreshedDate = Date()
+                            self.finish(.success(installedApp))
+                        }
+                    } catch { self.finish(.failure(error)) }
+                }
+                return
+            }
+
             let request = BeginInstallationRequest(activeProfiles: activeProfiles, bundleIdentifier: resignedBundleID)
             connection.send(request) { (result) in
                 switch result

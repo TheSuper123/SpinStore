@@ -45,9 +45,10 @@ private extension Notification.Name {
 
 final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     private enum Row: Int, CaseIterable {
-        case days, history, cellular, automatic, releases, exportSettings, importSettings, certificates, diagnostics, news, about
+        case days, history, tunnel, pairing, forget, cellular, automatic, releases, exportSettings, importSettings, certificates, diagnostics, news, about
     }
     private let defaults = UserDefaults.standard
+    private weak var pairingPicker: UIDocumentPickerViewController?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -62,6 +63,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         switch Row.allCases[section] {
+        case .tunnel: return "SpinTunnel · iOS 17+"
         case .days: return "SpinRefresh"
         case .cellular: return spinText("Cellular Data", "Dane komórkowe")
         case .automatic: return spinText("Updates", "Aktualizacje")
@@ -75,6 +77,8 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         switch Row.allCases[section] {
+        case .tunnel: return spinText("Experimental. Import your own RP file and start LocalDevVPN manually. AltServer still provides Anisette. Turn off to restore Classic transport.",
+            "Eksperymentalne. Zaimportuj własny plik RP i włącz ręcznie LocalDevVPN. AltServer nadal dostarcza Anisette. Wyłącz opcję, aby wrócić do transportu Classic.")
         case .days: return spinText("iOS decides when background tasks run. Keep AltServer available.",
                                      "iOS wybiera moment wykonania zadania. Zapewnij dostęp do AltServer.")
         case .cellular: return spinText("Applies to IPA downloads, sources, dependencies and release checks. Installation still requires AltServer.",
@@ -96,6 +100,18 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
         let settings = SpinPreferences.current
         let row = Row.allCases[path.section]
         switch row {
+        case .tunnel:
+            cell.textLabel?.text = spinText("Local installation and refresh", "Lokalna instalacja i odnowienie")
+            cell.detailTextLabel?.text = OnDeviceClient.hasLocalAddress() ? spinText("Tunnel interface found", "Wykryto interfejs tunelu") : spinText("No tunnel interface", "Brak interfejsu tunelu")
+            let control = UISwitch()
+            control.isOn = defaults.bool(forKey: "spin.local")
+            if #available(iOS 17, *) { control.isEnabled = control.isOn || Keychain.shared.spinPairing != nil }
+            else { control.isEnabled = false }
+            control.addTarget(self, action: #selector(localChanged), for: .valueChanged)
+            cell.accessoryView = control
+            cell.selectionStyle = .none
+        case .pairing: cell.textLabel?.text = spinText("Import RP pairing file", "Importuj plik parowania RP")
+        case .forget: cell.textLabel?.text = spinText("Forget local pairing", "Usuń lokalne parowanie")
         case .days:
             cell.textLabel?.text = spinText("Interval (days)", "Interwał (dni)") + " · \(settings.days)"
             let control = UIStepper()
@@ -138,6 +154,10 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
         return cell
     }
 
+    @objc private func localChanged(_ sender: UISwitch) {
+        defaults.set(sender.isOn, forKey: "spin.local")
+    }
+
     @objc private func interval(_ sender: UIStepper) {
         defaults.set(Int(sender.value), forKey: "spin.days")
         SpinRefresh.shared.schedule()
@@ -156,6 +176,20 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: true)
         switch Row.allCases[path.section] {
+        case .pairing:
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: false)
+            pairingPicker = picker
+            picker.delegate = self
+            present(picker, animated: true)
+        case .forget:
+            let alert = UIAlertController(title: spinText("Forget pairing?", "Usunąć parowanie?"), message: nil, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: spinText("Cancel", "Anuluj"), style: .cancel))
+            alert.addAction(UIAlertAction(title: spinText("Forget", "Usuń"), style: .destructive) { _ in
+                self.defaults.set(false, forKey: "spin.local")
+                Keychain.shared.spinPairing = nil
+                self.reload()
+            })
+            present(alert, animated: true)
         case .history:
             let history = UIStoryboard(name: "Settings", bundle: nil).instantiateViewController(withIdentifier: "spinHistory")
             navigationController?.pushViewController(history, animated: true)
@@ -179,6 +213,17 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         do {
+            if controller === pairingPicker, let url = urls.first {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                guard let data = try handle.read(upToCount: 65537), SpinPairing.valid(data) else { throw SpinDeviceFailure.record }
+                Keychain.shared.spinPairing = data
+                guard Keychain.shared.spinPairing == data else { throw SpinDeviceFailure.record }
+                reload()
+                return
+            }
             guard let url = urls.first, let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
                   size <= 4096 else { throw CocoaError(.fileReadCorruptFile) }
             let prefs = try Foundation.JSONDecoder().decode(SpinPreferences.self, from: Data(contentsOf: url))

@@ -114,7 +114,7 @@ class InstallAppOperationContext: AppOperationContext
     var ipaURL: URL?
     var resignedApp: ALTApplication?
     
-    var installationConnection: ServerConnection?
+    var installationConnection: SpinDestination?
     var installedApp: InstalledApp? {
         didSet {
             self.installedAppContext = self.installedApp?.managedObjectContext
@@ -129,4 +129,9 @@ class InstallAppOperationContext: AppOperationContext
     // Non-nil when installing from a source.
     @AsyncManaged
     var appVersion: AppVersion?
+}
+
+enum SpinDestination {
+    case server(ServerConnection)
+    case device(OnDeviceClient, URL)
 }

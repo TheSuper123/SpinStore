@@ -12,7 +12,7 @@ import Network
 import AltStoreCore
 
 @objc(SendAppOperation)
-class SendAppOperation: ResultOperation<ServerConnection>
+class SendAppOperation: ResultOperation<SpinDestination>
 {
     let context: InstallAppOperationContext
     
@@ -47,6 +47,13 @@ class SendAppOperation: ResultOperation<ServerConnection>
         let app = AnyApp(name: resignedApp.name, bundleIdentifier: self.context.bundleIdentifier, url: resignedApp.fileURL, storeApp: nil)
         let fileURL = InstalledApp.refreshedIPAURL(for: app)
         
+        do {
+            if let client = try OnDeviceClient.selected() {
+                self.finish(.success(.device(client, fileURL)))
+                return
+            }
+        } catch { return self.finish(.failure(error)) }
+
         // Connect to server.
         ServerManager.shared.connect(to: server) { (result) in
             switch result
@@ -62,7 +69,7 @@ class SendAppOperation: ResultOperation<ServerConnection>
                     case .failure(let error): self.finish(.failure(error))
                     case .success:
                         self.progress.completedUnitCount += 1
-                        self.finish(.success(serverConnection))
+                        self.finish(.success(.server(serverConnection)))
                     }
                 }
             }

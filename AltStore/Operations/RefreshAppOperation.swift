@@ -46,6 +46,46 @@ class RefreshAppOperation: ResultOperation<InstalledApp>
             
             Logger.sideload.notice("Refreshing provisioning profiles for app \(self.context.bundleIdentifier, privacy: .public)...")
             
+            func complete() {
+                self.managedObjectContext.perform {
+                    let predicate = NSPredicate(format: "%K == %@", #keyPath(InstalledApp.bundleIdentifier), app.bundleIdentifier)
+                    guard let installedApp = InstalledApp.first(satisfying: predicate, in: self.managedObjectContext) else {
+                        return self.finish(.failure(OperationError.appNotFound(name: app.name)))
+                    }
+
+                    self.progress.completedUnitCount += 1
+
+                    if let provisioningProfile = profiles[app.bundleIdentifier]
+                    {
+                        installedApp.update(provisioningProfile: provisioningProfile)
+                    }
+
+                    for installedExtension in installedApp.appExtensions
+                    {
+                        guard let provisioningProfile = profiles[installedExtension.bundleIdentifier] else { continue }
+                        installedExtension.update(provisioningProfile: provisioningProfile)
+                    }
+
+                    Logger.sideload.notice("Refreshed provisioning profiles for app \(self.context.bundleIdentifier, privacy: .public)")
+                    self.finish(.success(installedApp))
+                }
+            }
+
+            if let client = try OnDeviceClient.selected() {
+                guard let primary = profiles[app.bundleIdentifier] else { throw OperationError.invalidParameters }
+                let extensions = profiles.filter { $0.key != app.bundleIdentifier }.map { $0.value }
+                Task {
+                    do {
+                        for profile in extensions + [primary] {
+                            guard !self.isCancelled else { throw OperationError.cancelled }
+                            try await client.installProvisioningProfile(profile)
+                        }
+                        complete()
+                    } catch { self.finish(.failure(error)) }
+                }
+                return
+            }
+
             ServerManager.shared.connect(to: server) { (result) in
                 switch result
                 {
@@ -87,29 +127,8 @@ class RefreshAppOperation: ResultOperation<InstalledApp>
                                         self.finish(.failure(response.error))
                                         
                                     case .success(.installProvisioningProfiles):
-                                        self.managedObjectContext.perform {
-                                            let predicate = NSPredicate(format: "%K == %@", #keyPath(InstalledApp.bundleIdentifier), app.bundleIdentifier)
-                                            guard let installedApp = InstalledApp.first(satisfying: predicate, in: self.managedObjectContext) else {
-                                                return self.finish(.failure(OperationError.appNotFound(name: app.name)))
-                                            }
-                                            
-                                            self.progress.completedUnitCount += 1
-                                            
-                                            if let provisioningProfile = profiles[app.bundleIdentifier]
-                                            {
-                                                installedApp.update(provisioningProfile: provisioningProfile)
-                                            }
-                                            
-                                            for installedExtension in installedApp.appExtensions
-                                            {
-                                                guard let provisioningProfile = profiles[installedExtension.bundleIdentifier] else { continue }
-                                                installedExtension.update(provisioningProfile: provisioningProfile)
-                                            }
-                                            
-                                            Logger.sideload.notice("Refreshed provisioning profiles for app \(self.context.bundleIdentifier, privacy: .public)")
-                                            self.finish(.success(installedApp))
-                                        }
-                                        
+                                        complete()
+
                                     case .success:
                                         Logger.sideload.notice("Received unknown refresh app response for app \(self.context.bundleIdentifier, privacy: .public)")
                                         self.finish(.failure(ALTServerError(.unknownResponse)))
