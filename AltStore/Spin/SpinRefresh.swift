@@ -1,5 +1,6 @@
 import UIKit
 import BackgroundTasks
+import Network
 import AltStoreCore
 
 // All scheduling and completion transitions run on the main queue.
@@ -7,12 +8,23 @@ final class SpinRefresh {
     static let shared = SpinRefresh()
     private let identifier = "com.marcel.spinstore.refresh"
     private let defaults = UserDefaults.standard
+    private let network = NWPathMonitor()
+    private var retryWork: DispatchWorkItem?
     private var operation: BackgroundRefreshAppsOperation?
     private var activeID: UUID?
     private var task: BGAppRefreshTask?
     private var enabled: Bool { defaults.isBackgroundRefreshEnabled }
 
     func register() {
+        network.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            DispatchQueue.main.async {
+                guard let self, self.defaults.object(forKey: "spin.retry") != nil,
+                      UIApplication.shared.applicationState == .active else { return }
+                self.run()
+            }
+        }
+        network.start(queue: DispatchQueue(label: "com.marcel.spinstore.recovery"))
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
             guard let refresh = task as? BGAppRefreshTask else {
                 task.setTaskCompleted(success: false)
@@ -24,10 +36,20 @@ final class SpinRefresh {
     }
 
     func schedule() {
+        retryWork?.cancel()
+        retryWork = nil
         let scheduler = BGTaskScheduler.shared
         guard enabled else {
             scheduler.cancel(taskRequestWithIdentifier: identifier)
             return
+        }
+        if retryAfter > Date() {
+            let item = DispatchWorkItem { [weak self] in
+                guard UIApplication.shared.applicationState == .active else { return }
+                self?.run()
+            }
+            retryWork = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(1, retryAfter.timeIntervalSinceNow), execute: item)
         }
         let request = BGAppRefreshTaskRequest(identifier: identifier)
         request.earliestBeginDate = max(Date().addingTimeInterval(3600), retryAfter)
@@ -44,6 +66,10 @@ final class SpinRefresh {
         if background != nil { schedule() }
         guard enabled, activeID == nil, Date() >= retryAfter else {
             background?.setTaskCompleted(success: true)
+            return
+        }
+        if network.currentPath.usesInterfaceType(.cellular) && !SpinPreferences.current.cellularDownloads {
+            background?.setTaskCompleted(success: false)
             return
         }
         let id = UUID()
@@ -107,7 +133,7 @@ final class SpinRefresh {
         } else {
             defaults.set(Date().addingTimeInterval(SpinPolicy.retryDelay(failures: failures)), forKey: "spin.retry")
         }
-        if task != nil || !success { schedule() }
+        if task != nil || !success || retryWork != nil { schedule() }
         task?.expirationHandler = nil
         task?.setTaskCompleted(success: success)
         task = nil
