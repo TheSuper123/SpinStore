@@ -9,8 +9,8 @@ SpinStore 1.0.0 jest rozwijanym forkiem [AltStore Classic](https://github.com/al
 
 - W My Apps wybierz plik IPA, zmień nazwę lub identyfikator i zaznacz rozszerzenia do zachowania. Zmiana identyfikatora może odciąć dostęp do danych poprzedniej instalacji.
 - Dodaj własne źródło HTTPS w Sources. Link `spinstore://install?url=https%3A%2F%2Fexample.org%2Fapp.ipa` ilustruje format importu. Używaj zaufanego adresu IPA.
-- W Settings → SpinStore ustaw interwał SpinRefresh od 1 do 6 dni, sprawdź historię lub włącz pobieranie przez sieć komórkową. Domyślnie po 5 dniach lub dobę przed wygaśnięciem aplikacja próbuje odnowić aktywne podpisy, w tym własny. iOS decyduje o czasie wykonania. **AltServer musi być osiągalny.** W razie opóźnień otwórz aplikację i użyj Refresh All.
-- Devices zawiera eksperymentalne parowanie Apple TV przez sieć lokalną. Instalacja i odnowienia tvOS pozostają niedostępne.
+- W Settings → SpinStore ustaw interwał SpinRefresh od 1 do 6 dni, sprawdź historię lub włącz pobieranie przez sieć komórkową. Domyślnie po 5 dniach lub dobę przed wygaśnięciem aplikacja próbuje odnowić aktywne podpisy, w tym własny. iOS decyduje o czasie wykonania. Domyślnie wymagany jest AltServer. [Tryb eksperymentalny iOS 17+](docs/INSTALL.md#tryb-lokalny-ios-17) używa pliku RP, LocalDevVPN i Anisette v3. W razie opóźnień otwórz aplikację i użyj Refresh All.
+- Devices zawiera eksperymentalne parowanie Apple TV przez sieć lokalną. Po sparowaniu można wybrać IPA już podpisane dla tego TV. Instalacja wymaga testów sprzętowych. Brak generowania podpisów tvOS.
 
 ## Budowanie
 
@@ -33,4 +33,4 @@ Wybierz schemat **AltStore**. Wewnętrzne nazwy modułów, schematu i storyboard
 
 ## Licencja
 
-Obowiązuje [GNU AGPLv3](LICENSE). Oryginalny AltStore stworzył Riley Testut wraz ze współtwórcami. Zachowano [informacje autorów Classic](docs/ALTSTORE-ORIGINAL.md), nagłówki źródłowe i licencje komponentów. Zmiany SpinStore z grudnia 2026 obejmują identyfikację, harmonogram, import IPA, bezpieczeństwo i parowanie. Kod TVPairCore pochodzi z [SideStore-tvOS](https://github.com/hubzzzgr/SideStore-tvOS/tree/5ee5fb3e36b36c239557a8d5906c298688dc34ca/Packages/TVPairCore) na licencji [MIT](Packages/TVPairCore/LICENSE). Zobacz [informacje o zależnościach](AltStore/Spin/SpinNotices.txt). Przy dystrybucji dołącz odpowiednie licencje i zapewnij dostęp do odpowiadającego kodu źródłowego oraz instrukcji budowania.
+Obowiązuje [GNU AGPLv3](LICENSE). Oryginalny AltStore stworzył Riley Testut wraz ze współtwórcami. Zachowano [informacje autorów Classic](docs/ALTSTORE-ORIGINAL.md), nagłówki źródłowe i licencje komponentów. Zmiany SpinStore z grudnia 2026 obejmują identyfikację, harmonogram, import IPA, bezpieczeństwo i parowanie. Kod TVPairCore pochodzi z [SideStore-tvOS](https://github.com/hubzzzgr/SideStore-tvOS/tree/5ee5fb3e36b36c239557a8d5906c298688dc34ca/Packages/TVPairCore) na licencji [MIT](Packages/TVPairCore/LICENSE). Klient urządzenia i Anisette v3 pochodzą z [Classic](https://github.com/altstoreio/AltStore/tree/96adc5d). [IDevice](https://github.com/altstoreio/idevice/tree/ad4a0ea) jest na licencji [MIT](Packages/IDevice/LICENSE.txt). Zobacz [informacje o zależnościach](AltStore/Spin/SpinNotices.txt). Przy dystrybucji dołącz odpowiednie licencje i zapewnij dostęp do odpowiadającego kodu źródłowego oraz instrukcji budowania.

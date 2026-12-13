@@ -11,28 +11,33 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | PL i EN, pełny rebranding ekranów | Experimental | Nowe ekrany dwujęzyczne, część Classic pozostaje angielska i zawiera oznaczenia upstream |
 | Liquid Glass | Not implemented | Natywne kontrolki bez osobnego wdrożenia lub testu efektów |
 | Brak opłat za SpinStore, reklam i AppCenter | Implemented | Usunięty SDK, ukryta sekcja Patreon. Zewnętrzne źródła mogą mieć własne ograniczenia |
-| SpinTunnel, automatyczny start, gotowość, cleanup, timeout VPN | Blocked | Brak źródła LocalDevVPN i potwierdzonych uprawnień. Brak sterowania VPN |
+| SpinTunnel, automatyczny start, gotowość, cleanup, timeout VPN | Blocked | Brak potwierdzonego uprawnienia NetworkExtension i API własności sesji zewnętrznej. Skróty opisane w docs/INSTALL.md |
 | SpinRefresh co 5 dni, interwał 1–6, próg i odstępy ponowień | Tested | Swift na Linuksie i macOS, testy granic czasu |
 | BGAppRefreshTask, start, powrót, anulowanie, limit czasu | Experimental | Brak testu harmonogramu iOS |
-| Refresh, Refresh All, odnowienie siebie i Skróty | Experimental | Ścieżka Classic z AltServerem, bez testu podpisu |
+| Refresh, Refresh All, odnowienie siebie i Skróty | Experimental | Classic lub IDevice. Brak testu podpisu i zachowania danych |
 | Historia, ostrzeżenia, błędy, szczegóły My Apps | Implemented | Historia automatyczna i ręczna. Kod powiadomień i UI bez testu urządzenia |
 | Apple TV, identyfikacja typu, format danych | Tested | Modele, walidacja adresów i OPACK na Linuksie i macOS |
 | Weryfikacja poprawnego i błędnego PIN oraz błędnego wyzwania | Tested | Trzy testy XCTest z syntetycznym SRP na Linuksie i macOS |
 | Wykrywanie LAN, PIN, wiele urządzeń, usuwanie i Keychain | Experimental | Bez testu na Apple TV |
-| Instalacja tvOS, odnowienia, profile i terminy tvOS | Not implemented | Brak transportu usług instalacyjnych i podpisywania tvOS |
+| Walidacja pliku MuTube | Tested | Linux, syntetyczny Mach-O arm64, błędna platforma i obcięte dane |
+| Instalacja podpisanego IPA tvOS | Experimental | Weryfikacja sparowania, prywatny IPv4, IDevice. Bez testu urządzenia |
+| Generowanie profili, podpisywanie i automatyczne odnowienie tvOS | Not implemented | Dotychczasowy AltSign wykorzystuje kontekst lokalnego urządzenia iOS |
+| Transport OnDeviceClient i Anisette v3 | Experimental | iOS 17+, import RP, serwer wybrany przez użytkownika. Bez testu logowania, instalacji, odnowienia |
+| Parowanie RP iOS w samej aplikacji | Not implemented | Potrzebny plik z zaufanego narzędzia. Classic używa nowszego protokołu AltServer |
+| Test gotowości SpinTunnel w Skrótach | Experimental | Interfejs i połączenie TCP, bez potwierdzenia na urządzeniu |
 | Pierwsza instalacja bez komputera z Safari | Blocked | GitHub nie zapewnia indywidualnego podpisu ani autoryzacji dystrybucji |
 | Pierwsza instalacja przez Xcode | Experimental | Instrukcja w docs/INSTALL.md. Potrzebny Mac i właściwe profile |
-| Instalacja i odnowienie po Wi-Fi | Experimental | Odziedziczony AltServer |
+| Instalacja i odnowienie po Wi-Fi | Experimental | Classic lub transport lokalny z ręcznie uruchomionym VPN |
 | Zgoda na LTE/5G dla pobierania | Implemented | Sesje URLSession dla IPA, zależności, źródeł i GitHuba |
-| Pełna instalacja i odnowienie wyłącznie przez LTE/5G | Not implemented | Brak lokalnego podpisywania i transportu bez AltServera |
+| Pełna instalacja i odnowienie wyłącznie przez LTE/5G | Not implemented | Brak potwierdzenia trasy tunelu i kontroli wszystkich sesji usług Apple |
 | IPA z Plików, adresu HTTPS, własne repozytoria | Implemented | Import Classic i schemat spinstore |
 | Zmiana nazwy, Bundle ID i usuwanie wybranych rozszerzeń | Tested | Syntetyczny pakiet, podrzędne ID, manifest i granice katalogu. Bez testu podpisywania |
 | Apple Account, App IDs, Anisette, diagnostyka | Implemented | Classic i ekran ustawień, bez użycia prawdziwych kont |
 | Certyfikaty | Experimental | Ponowne użycie klucza, tworzenie i stan lokalny. Bez automatycznego unieważniania i pełnego menedżera |
 | JIT | Experimental | Mechanizm Classic zależny od systemu i AltServera |
-| LiveContainer | Not implemented | Brak integracji |
+| LiveContainer | Experimental | Eksport P12 z hasłem po uwierzytelnieniu. Bez testu importu, JIT i JIT-less |
 | JSON preferencji bez sekretów | Tested | Lista pól i odrzucanie niepoprawnego interwału. Interfejs Plików nieprzetestowany |
-| Sprawdzanie aktualizacji GitHub | Implemented | Opcjonalne, wyłącznie metadane |
+| Sprawdzanie aktualizacji GitHub | Implemented | Opcjonalne metadane i tekst zmian |
 | Automatyczne pobranie, weryfikacja i aktualizacja samego SpinStore | Not implemented | Brak zweryfikowanego kanału aktualizacji |
 | Keychain, HTTPS, brak telemetrii i automatycznej revokacji | Experimental | Kontrole statyczne, brak pełnego audytu zależności i ruchu |
 | CI macOS, jakość, kontrole bezpieczeństwa, testy, artefakty | Implemented | [Kontrole i testy parowania na macOS](https://github.com/TheSuper123/SpinStore/actions/runs/49112242499/job/151074469760) przeszły. Stan kompilacji poniżej |
