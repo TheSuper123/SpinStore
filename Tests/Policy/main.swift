@@ -29,7 +29,7 @@ print("SpinPolicy tests passed")
 
 func testEditing() throws {
     let fm = FileManager.default
-    let scratch = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let scratch = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
     defer { try? fm.removeItem(at: scratch) }
     let app = scratch.appendingPathComponent("Demo.app")
     for item in ["", "PlugIns/Keep.appex", "PlugIns/Remove.appex"] {
@@ -56,7 +56,8 @@ func testEditing() throws {
         } catch is CocoaError {}
     }
 }
-try testEditing()
+do { try testEditing() }
+catch { fatalError("SpinImport test error: \(error)") }
 print("SpinImport tests passed")
 
 func testTVModels() throws {
@@ -82,5 +83,6 @@ func testTVModels() throws {
     precondition(metadata == decoded)
     precondition(!LogSanitizer.sanitize("pin=123456").contains("123456"))
 }
-try testTVModels()
+do { try testTVModels() }
+catch { fatalError("SpinConnect test error: \(error)") }
 print("SpinConnect model and codec tests passed")
