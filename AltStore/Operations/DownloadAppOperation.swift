@@ -15,7 +15,7 @@ import AltSign
 import Roxas
 
 @objc(DownloadAppOperation)
-class DownloadAppOperation: ResultOperation<ALTApplication>, @unchecked Sendable
+class DownloadAppOperation: ResultOperation<ALTApplication>
 {
     @Managed
     private(set) var app: AppProtocol
@@ -26,7 +26,7 @@ class DownloadAppOperation: ResultOperation<ALTApplication>, @unchecked Sendable
     private let bundleIdentifier: String
     private let destinationURL: URL
     
-    private let session = URLSession(configuration: .sharedCookies)
+    private let session = URLSession(configuration: .default)
     private let temporaryDirectory = FileManager.default.uniqueTemporaryURL()
     
     private var downloadPatreonAppContinuation: CheckedContinuation<URL, Error>?

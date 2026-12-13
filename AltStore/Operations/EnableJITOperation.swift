@@ -19,7 +19,7 @@ protocol EnableJITContext
     var error: Error? { get }
 }
 
-class EnableJITOperation<Context: EnableJITContext>: ResultOperation<Void>, @unchecked Sendable
+class EnableJITOperation<Context: EnableJITContext>: ResultOperation<Void>
 {
     let context: Context
     

@@ -9,7 +9,7 @@
 import Foundation
 import Roxas
 
-class ResultOperation<ResultType>: Operation, @unchecked Sendable
+class ResultOperation<ResultType>: Operation
 {
     var resultHandler: ((Result<ResultType, Error>) -> Void)?
     
@@ -45,7 +45,7 @@ class ResultOperation<ResultType>: Operation, @unchecked Sendable
     }
 }
 
-class Operation: RSTOperation, ProgressReporting, @unchecked Sendable
+class Operation: RSTOperation, ProgressReporting
 {
     let progress = Progress.discreteProgress(totalUnitCount: 1)
     

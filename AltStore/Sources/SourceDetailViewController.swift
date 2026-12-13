@@ -13,7 +13,7 @@ import Combine
 import AltStoreCore
 import Roxas
 
-import NukeExtensions
+import Nuke
 
 extension SourceDetailViewController
 {
@@ -110,15 +110,8 @@ class SourceDetailViewController: HeaderContentViewController<SourceHeaderView, 
         
         self.navigationBarButton.addTarget(self, action: #selector(SourceDetailViewController.addSource), for: .primaryActionTriggered)
         
-        NukeExtensions.loadImage(with: self.source.effectiveIconURL, into: self.navigationBarIconView) { result in
-            switch result
-            {
-            case .failure(let error): Logger.main.error("Failed to fetch source icon from \(self.source.effectiveIconURL?.absoluteString ?? "nil", privacy: .public). \(error.localizedDescription, privacy: .public)")
-            case .success: self.navigationBarIconView.backgroundColor = .white // In case icon has transparent background.
-            }
-        }
-        
-        NukeExtensions.loadImage(with: self.source.effectiveHeaderImageURL, into: self.backgroundImageView)
+        Nuke.loadImage(with: self.source.effectiveIconURL, into: self.navigationBarIconView)
+        Nuke.loadImage(with: self.source.effectiveHeaderImageURL, into: self.backgroundImageView)
         
         self.update()
         self.preparePipeline()
@@ -177,7 +170,6 @@ class SourceDetailViewController: HeaderContentViewController<SourceHeaderView, 
             // Users can't remove default AltStore source, so hide buttons.
             self.addButton.isHidden = true
             self.navigationBarButton.isHidden = true
-            self.navigationBarButtonItem.isHidden = true
         }
         else
         {
@@ -193,74 +185,26 @@ class SourceDetailViewController: HeaderContentViewController<SourceHeaderView, 
                 title = NSLocalizedString("REMOVE", comment: "")
                 self.navigationBarButton.tintColor = .refreshRed
                 
-                if #available(iOS 26, *)
-                {
-                    self.addButton.isHidden = true
-                    self.navigationBarButton.isHidden = true
-                    self.navigationBarButtonItem.isHidden = false
-                }
-                else
-                {
-                    self.addButton.isHidden = false
-                    self.navigationBarButton.isHidden = false
-                    self.navigationBarButtonItem.isHidden = true
-                }
+                self.addButton.isHidden = false
+                self.navigationBarButton.isHidden = false
                 
                 if #available(iOS 16, *)
                 {
-                    if #available(iOS 26, *)
-                    {
-                        self.navigationBarButtonItem.image = UIImage(systemName: "trash")
-                        self.navigationBarButtonItem.tintColor = .refreshRed
-                        
-                        let removeAction = UIAction(title: NSLocalizedString("Remove Source", comment: ""), image: UIImage(systemName: "trash"), attributes: .destructive, handler: { [weak self] _ in
-                            self?.addSource()
-                        })
-                        self.navigationBarButtonItem.menu = UIMenu(children: [removeAction])
-                    }
-                    else
-                    {
-                        // Hide REMOVE button in navigation bar.
-                        self.navigationItem.rightBarButtonItem?.isHidden = true
-                    }
+                    // Hide REMOVE button in navigation bar.
+                    self.navigationItem.rightBarButtonItem?.isHidden = true
                 }
                 
             case false?:
                 title = NSLocalizedString("ADD", comment: "")
+                self.navigationBarButton.tintColor = self.source.effectiveTintColor?.adjustedForDisplay ?? .altPrimary
                 
-                let tintColor = self.source.effectiveTintColor?.adjustedForDisplay ?? .altPrimary
-                self.navigationBarButton.tintColor = tintColor
-                
-                if #available(iOS 26, *)
-                {
-                    self.addButton.isHidden = true
-                    self.navigationBarButton.isHidden = true
-                    self.navigationBarButtonItem.isHidden = false
-                }
-                else
-                {
-                    self.addButton.isHidden = false
-                    self.navigationBarButton.isHidden = false
-                    self.navigationBarButtonItem.isHidden = true
-                }
+                self.addButton.isHidden = false
+                self.navigationBarButton.isHidden = false
                 
                 if #available(iOS 16, *)
                 {
-                    if #available(iOS 26, *)
-                    {
-                        self.navigationBarButtonItem.image = UIImage(systemName: "plus")
-                        self.navigationBarButtonItem.tintColor = tintColor
-                        self.navigationBarButtonItem.style = .prominent
-                        
-                        self.navigationBarButton.menu = nil
-                        self.navigationBarButtonItem.target = self
-                        self.navigationBarButtonItem.action = #selector(SourceDetailViewController.addSource)
-                    }
-                    else
-                    {
-                        // Show ADD button in navigation bar.
-                        self.navigationItem.rightBarButtonItem?.isHidden = false
-                    }
+                    // Show ADD button in navigation bar.
+                    self.navigationItem.rightBarButtonItem?.isHidden = false
                 }
                 
             case nil:
@@ -268,7 +212,6 @@ class SourceDetailViewController: HeaderContentViewController<SourceHeaderView, 
                 
                 self.addButton.isHidden = true
                 self.navigationBarButton.isHidden = true
-                self.navigationBarButtonItem.isHidden = true
             }
             
             if title != self.addButton.title
@@ -276,12 +219,9 @@ class SourceDetailViewController: HeaderContentViewController<SourceHeaderView, 
                 self.addButton.title = title
             }
             
-            if #unavailable(iOS 26)
+            if title != self.navigationBarButton.title(for: .normal) && !self.navigationBarButton.isIndicatingActivity
             {
-                if title != self.navigationBarButton.title(for: .normal) && !self.navigationBarButton.isIndicatingActivity
-                {
-                    self.navigationBarButton.setTitle(title, for: .normal)
-                }
+                self.navigationBarButton.setTitle(title, for: .normal)
             }
             
             self.view.setNeedsLayout()
@@ -365,16 +305,8 @@ private extension SourceDetailViewController
     
     func didAddSource()
     {
-        guard let navigationController = self.navigationController else { return }
-        
-        if let presentingViewController = navigationController.presentingViewController
-        {
-            presentingViewController.dismiss(animated: true)
-        }
-        else
-        {
-            navigationController.popToRootViewController(animated: true)
-        }
+        guard let presentingViewController = self.navigationController?.presentingViewController else { return }
+        presentingViewController.dismiss(animated: true)
     }
     
     func didRemoveSource()

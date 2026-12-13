@@ -13,7 +13,7 @@ import AltSign
 import Roxas
 
 @objc(RefreshAppOperation)
-class RefreshAppOperation: ResultOperation<InstalledApp>, @unchecked Sendable
+class RefreshAppOperation: ResultOperation<InstalledApp>
 {
     let context: AppOperationContext
     

@@ -8,7 +8,6 @@
 
 import Foundation
 import CoreData
-import MarketplaceKit
 
 import AltSign
 
@@ -42,7 +41,7 @@ public protocol InstalledAppProtocol: Fetchable
 }
 
 @objc(InstalledApp)
-public class InstalledApp: NSManagedObject, InstalledAppProtocol, @unchecked Sendable
+public class InstalledApp: NSManagedObject, InstalledAppProtocol
 {
     /* Properties */
     @NSManaged public var name: String
@@ -51,7 +50,6 @@ public class InstalledApp: NSManagedObject, InstalledAppProtocol, @unchecked Sen
     @NSManaged public var version: String
     @NSManaged public var buildVersion: String
     
-    //TODO: Add separate modifiedDate? Or re-purpose refreshedDate for MARKETPLACE builds?
     @NSManaged public var refreshedDate: Date
     @NSManaged public var expirationDate: Date
     @NSManaged public var installedDate: Date
@@ -107,31 +105,12 @@ public class InstalledApp: NSManagedObject, InstalledAppProtocol, @unchecked Sen
         // than one that has a hidden assumption a second method will be called.
         self.update(resignedApp: resignedApp, certificateSerialNumber: certificateSerialNumber, storeBuildVersion: storeBuildVersion)
     }
-    
-    public init(marketplaceApp: StoreApp, context: NSManagedObjectContext)
-    {
-        super.init(entity: InstalledApp.entity(), insertInto: context)
-        
-        self.name = marketplaceApp.name
-        self.bundleIdentifier = marketplaceApp.bundleIdentifier
-        self.resignedBundleIdentifier = marketplaceApp.bundleIdentifier
-        
-        self.refreshedDate = Date()
-        self.installedDate = Date()
-        self.expirationDate = Date.distantFuture
-    }
 }
 
 public extension InstalledApp
 {
     var localizedVersion: String {
         guard let storeBuildVersion else { return self.version }
-        
-        if let installedVersion = self.storeApp?._versions.lazy.compactMap({ $0 as? AltStoreCore.AppVersion }).first(where: { $0.version == self.version && $0.buildVersion == storeBuildVersion }),
-           let marketingVersion = installedVersion.marketingVersion
-        {
-            return marketingVersion
-        }
         
         let localizedVersion = "\(self.version) (\(storeBuildVersion))"
         return localizedVersion
@@ -154,28 +133,46 @@ public extension InstalledApp
         }
     }
     
-    @available(iOS 17.4, *)
-    func update(forMarketplaceAppVersion appVersion: AppVersion)
-    {
-        //TODO: Switch to receiving AppLibrary.App.Metadata once that's reliable.
-        
-        self.version = appVersion.version
-        self.buildVersion = appVersion.buildVersion ?? ""
-        self.refreshedDate = Date() // Effectively becomes "modified date"
-        
-        self.storeBuildVersion = appVersion.buildVersion
-        
-        if let storeApp = appVersion.storeApp
-        {
-            self.name = storeApp.name
-            self.storeApp = storeApp
-        }
-    }
-    
     func update(provisioningProfile: ALTProvisioningProfile)
     {
         self.refreshedDate = provisioningProfile.creationDate
         self.expirationDate = provisioningProfile.expirationDate
+    }
+    
+    func loadIcon(completion: @escaping (Result<UIImage?, Error>) -> Void)
+    {
+        if self.bundleIdentifier == StoreApp.altstoreAppID, let iconName = UIApplication.alt_shared?.alternateIconName
+        {
+            // Use alternate app icon for AltStore, if one is chosen.
+            
+            let image = UIImage(named: iconName)
+            completion(.success(image))
+            
+            return
+        }
+        
+        let hasAlternateIcon = self.hasAlternateIcon
+        let alternateIconURL = self.alternateIconURL
+        let fileURL = self.fileURL
+        
+        DispatchQueue.global().async {
+            do
+            {
+                if hasAlternateIcon,
+                   case let data = try Data(contentsOf: alternateIconURL),
+                   let icon = UIImage(data: data)
+                {
+                    return completion(.success(icon))
+                }
+                
+                let application = ALTApplication(fileURL: fileURL)
+                completion(.success(application?.icon))
+            }
+            catch
+            {
+                completion(.failure(error))
+            }
+        }
     }
     
     func matches(_ appVersion: AppVersion) -> Bool

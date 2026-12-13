@@ -8,7 +8,7 @@
 
 import Foundation
 
-extension OperatingSystemVersion: @retroactive Comparable
+extension OperatingSystemVersion: Comparable
 {
     public static func ==(lhs: OperatingSystemVersion, rhs: OperatingSystemVersion) -> Bool
     {

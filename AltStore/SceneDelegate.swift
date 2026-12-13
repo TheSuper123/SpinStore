@@ -7,8 +7,6 @@
 //
 
 import UIKit
-import MarketplaceKit
-
 import AltStoreCore
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate
@@ -25,11 +23,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         if let context = connectionOptions.urlContexts.first
         {
             self.open(context)
-        }
-        
-        if let shortcutItem = connectionOptions.shortcutItem
-        {
-            self.handle(shortcutItem)
         }
     }
 
@@ -78,12 +71,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
     {
         guard let context = URLContexts.first else { return }
         self.open(context)
-    }
-    
-    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) 
-    {
-        self.handle(shortcutItem)
-        completionHandler(true)
     }
 }
 
@@ -151,107 +138,8 @@ private extension SceneDelegate
                     NotificationCenter.default.post(name: AppDelegate.addSourceDeepLinkNotification, object: nil, userInfo: [AppDelegate.addSourceDeepLinkURLKey: sourceURL])
                 }
                 
-            case "search":
-                // Use percent encoded query items to manually replace `+` with spaces before decoding them.
-                let queryItems = components.percentEncodedQueryItems?.reduce(into: [String: String]()) { $0[$1.name.lowercased()] = $1.value } ?? [:]
-                guard let rawQueryString = queryItems["q"], let queryString = rawQueryString.replacingOccurrences(of: "+", with: " ").removingPercentEncoding else { return }
-                                
-                DispatchQueue.main.async {
-                    NotificationCenter.default.post(name: AppDelegate.searchDeepLinkNotification, object: nil, userInfo: [AppDelegate.searchDeepLinkQueryKey: queryString])
-                }
-                
-            case "viewapp":
-                let queryItems = components.queryItems?.reduce(into: [String: String]()) { $0[$1.name.lowercased()] = $1.value } ?? [:]
-                guard let bundleID = queryItems["bundleid"] else { return }
-                                
-                DispatchQueue.main.async {
-                    let predicate = NSPredicate(format: "%K == %@", #keyPath(StoreApp.bundleIdentifier), bundleID)
-                    guard let storeApp = StoreApp.first(satisfying: predicate, in: DatabaseManager.shared.viewContext) else { return }
-                    
-                    NotificationCenter.default.post(name: AppDelegate.viewAppDeepLinkNotification, object: nil, userInfo: [AppDelegate.viewAppDeepLinkStoreAppKey: storeApp])
-                }
-                
-            case "pal-promo":
-                let queryItems = components.queryItems?.reduce(into: [String: String]()) { $0[$1.name.lowercased()] = $1.value } ?? [:]
-                guard let session = queryItems["session"], let emailAddress = queryItems["email"] else { return }
-                
-                self.redeemPALPromo(session: session, emailAddress: emailAddress)
-                
             default: break
             }
-        }
-    }
-    
-    func handle(_ shortcutItem: UIApplicationShortcutItem)
-    {
-        guard shortcutItem.type == "io.altstore.FAQAction" else { return }
-        
-        let faqURL = URL(string: "https://faq.altstore.io")!
-        UIApplication.shared.open(faqURL)
-    }
-
-    func redeemPALPromo(session: String, emailAddress: String)
-    {
-        Task<Void, Never> {
-            guard var rootViewController = self.window?.rootViewController else { return }
-            while let presentedViewController = rootViewController.presentedViewController
-            {
-                rootViewController = presentedViewController
-            }
-            
-            do
-            {
-                try await AppMarketplace.shared.redeemPALPromo(session: session, emailAddress: emailAddress)
-                
-                let alertController = UIAlertController(title: NSLocalizedString("Redeemed PAL Promo", comment: ""), message: NSLocalizedString("You've received 1 month of free access to our “Early Adopter” Patreon tier!\n\nMake sure you have joined our Patreon campaign as a free member and connected your Patreon account in Settings.", comment: ""), preferredStyle: .alert)
-                alertController.addAction(UIAlertAction(title: UIAlertAction.ok.title, style: .cancel)) // Cancel style to place it below Connect Account button.
-                alertController.addAction(UIAlertAction(title: NSLocalizedString("Connect Patreon Account", comment: ""), style: .default) { _ in
-                    NotificationCenter.default.post(name: AppDelegate.openPatreonSettingsDeepLinkNotification, object: nil)
-                })
-                rootViewController.present(alertController, animated: true)
-                
-                AppManager.shared.updateAllSources { result in
-                    switch result
-                    {
-                    case .success: break
-                    case .failure(let error): Logger.main.error("Failed to update sources after redeeming PAL promo. \(error.localizedDescription, privacy: .public)")
-                    }
-                }
-            }
-            catch
-            {
-                #if DEBUG
-                Keychain.shared.stripeEmailAddress = nil
-                Keychain.shared.palPromoExpiration = nil
-                #endif
-                
-                let alertController = UIAlertController(title: NSLocalizedString("Unable to Redeem PAL Promo", comment: ""), message: error.localizedDescription, preferredStyle: .alert)
-                alertController.addAction(.ok)
-                rootViewController.present(alertController, animated: true)
-            }
-        }
-    }
-}
-
-extension SceneDelegate: MarketplaceSceneDelegate
-{
-    func scene(_ scene: UIWindowScene, askedToDisplay option: MarketplaceDisplayOption) 
-    {
-        switch option
-        {
-        case .productPage(let appleItemID, _):
-            DispatchQueue.main.async {
-                let predicate = NSPredicate(format: "%K == %@", #keyPath(StoreApp._marketplaceID), appleItemID.description)
-                guard let storeApp = StoreApp.first(satisfying: predicate, in: DatabaseManager.shared.viewContext) else { return }
-                
-                NotificationCenter.default.post(name: AppDelegate.viewAppDeepLinkNotification, object: nil, userInfo: [AppDelegate.viewAppDeepLinkStoreAppKey: storeApp])
-            }
-            
-        case .searchResults(let query):
-            NotificationCenter.default.post(name: AppDelegate.searchDeepLinkNotification, object: nil, userInfo: [AppDelegate.searchDeepLinkQueryKey: query])
-            
-        case .authentication: break
-        @unknown default: break
         }
     }
 }

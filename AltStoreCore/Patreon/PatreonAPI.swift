@@ -10,7 +10,9 @@ import Foundation
 import AuthenticationServices
 import CoreData
 import WebKit
-import OSLog
+
+private let clientID = "ZMx0EGUWe4TVWYXNZZwK_fbIK5jHFVWoUf1Qb-sqNXmT-YzAGwDPxxq7ak3_W5Q2"
+private let clientSecret = "1hktsZB89QyN69cB4R0tu55R4TCPQGXxvebYUUh7Y-5TLSnRswuxs6OUjdJ74IJt"
 
 typealias PatreonAPIError = PatreonAPIErrorCode.Error
 enum PatreonAPIErrorCode: Int, ALTErrorEnum, CaseIterable
@@ -18,15 +20,13 @@ enum PatreonAPIErrorCode: Int, ALTErrorEnum, CaseIterable
     case unknown
     case notAuthenticated
     case invalidAccessToken
-    case rateLimitExceeded
     
     var errorFailureReason: String {
         switch self
         {
-        case .unknown: return NSLocalizedString("An unknown error occurred.", bundle: Bundle(for: PatreonAPI.self), comment: "")
-        case .notAuthenticated: return NSLocalizedString("No connected Patreon account.", bundle: Bundle(for: PatreonAPI.self), comment: "")
-        case .invalidAccessToken: return NSLocalizedString("Invalid access token.", bundle: Bundle(for: PatreonAPI.self), comment: "")
-        case .rateLimitExceeded: return NSLocalizedString("The Patreon API rate limit has been exceeded.", bundle: Bundle(for: PatreonAPI.self), comment: "")
+        case .unknown: return NSLocalizedString("An unknown error occurred.", comment: "")
+        case .notAuthenticated: return NSLocalizedString("No connected Patreon account.", comment: "")
+        case .invalidAccessToken: return NSLocalizedString("Invalid access token.", comment: "")
         }
     }
 }
@@ -37,19 +37,12 @@ extension PatreonAPI
     
     typealias FetchAccountResponse = Response<UserAccountResponse>
     typealias FriendZonePatronsResponse = Response<[PatronResponse]>
-    typealias FetchMediaResponse = Response<[MediaResponse]>
     
     enum AuthorizationType
     {
         case none
         case user
         case creator
-    }
-    
-    private struct Tokens: Decodable
-    {
-        var clientID: String
-        var clientSecret: String
     }
 }
 
@@ -66,38 +59,12 @@ public class PatreonAPI: NSObject
     private let session = URLSession(configuration: .ephemeral)
     private let baseURL = URL(string: "https://www.patreon.com/")!
     
-    private let clientID: String
-    private let clientSecret: String
-    
     private var authHandlers = [(Result<PatreonAccount, Swift.Error>) -> Void]()
     private var authContinuation: CheckedContinuation<URL, Error>?
     private weak var webViewController: WebViewController?
     
     private override init()
     {
-        let fileURL = Bundle(for: PatreonAPI.self).url(forResource: "PatreonAPI", withExtension: "plist")!
-        
-        do
-        {
-            let data = try Data(contentsOf: fileURL)
-            
-            let tokens = try PropertyListDecoder().decode(Tokens.self, from: data)
-            self.clientID = tokens.clientID
-            self.clientSecret = tokens.clientSecret
-            
-            if self.clientID.isEmpty || self.clientSecret.isEmpty
-            {
-                Logger.main.error("PatreonAPI.plist is missing clientID and/or clientSecret. Please provide your own API keys to use Patreon functionality.")
-            }
-        }
-        catch
-        {
-            Logger.main.error("Failed to load PatreonAPI tokens. \(error.localizedDescription, privacy: .public)")
-            
-            self.clientID = ""
-            self.clientSecret = ""
-        }
-        
         super.init()
     }
 }
@@ -118,7 +85,7 @@ public extension PatreonAPI
             {
                 var components = URLComponents(string: "/oauth2/authorize")!
                 components.queryItems = [URLQueryItem(name: "response_type", value: "code"),
-                                         URLQueryItem(name: "client_id", value: self.clientID),
+                                         URLQueryItem(name: "client_id", value: clientID),
                                          URLQueryItem(name: "redirect_uri", value: "https://rileytestut.com/patreon/altstore"),
                                          URLQueryItem(name: "scope", value: "identity identity[email] identity.memberships campaigns.posts")]
                 
@@ -292,27 +259,6 @@ public extension PatreonAPI
         fetchPatrons(url: requestURL)
     }
     
-    func fetchPostMedia(postID: String) async throws -> [Media]
-    {
-        var components = URLComponents(string: "/api/posts/\(postID)/media")!
-        components.queryItems = [
-            URLQueryItem(name: "page[count]", value: "10000"), // Very large number that is still valid
-            URLQueryItem(name: "fields[media]", value: "file_name,mimetype")
-        ]
-        
-        let requestURL = components.url(relativeTo: self.baseURL)!
-        let request = URLRequest(url: requestURL)
-        
-        let response = try await withCheckedThrowingContinuation { continuation in
-            self.send(request, authorizationType: .none) { (result: Result<FetchMediaResponse, Swift.Error>) in
-                continuation.resume(with: result)
-            }
-        }
-        
-        let media = response.data.map { Media(response: $0) }
-        return media
-    }
-    
     func signOut(completion: @escaping (Result<Void, Swift.Error>) -> Void)
     {
         DatabaseManager.shared.persistentContainer.performBackgroundTask { (context) in
@@ -363,12 +309,7 @@ public extension PatreonAPI
 extension PatreonAPI
 {
     public var authCookies: [HTTPCookie] {
-        var cookies = HTTPCookieStorage.altstore.cookies(for: URL(string: "https://www.patreon.com")!) ?? []
-        if cookies.isEmpty
-        {
-            cookies = HTTPCookieStorage.shared.cookies(for: URL(string: "https://www.patreon.com")!) ?? []
-        }
-        
+        let cookies = HTTPCookieStorage.shared.cookies(for: URL(string: "https://www.patreon.com")!) ?? []
         return cookies
     }
     
@@ -380,7 +321,7 @@ extension PatreonAPI
         for cookie in cookies where cookie.domain.lowercased().hasSuffix("patreon.com")
         {
             Logger.main.debug("Saving Patreon cookie \(cookie.name, privacy: .public): \(cookie.value, privacy: .private(mask: .hash)) (Expires: \(cookie.expiresDate?.description ?? "nil", privacy: .public))")
-            HTTPCookieStorage.altstore.setCookie(cookie)
+            HTTPCookieStorage.shared.setCookie(cookie)
         }
     }
     
@@ -395,8 +336,7 @@ extension PatreonAPI
             Logger.main.debug("Deleting Patreon cookie \(cookie.name, privacy: .public) (Expires: \(cookie.expiresDate?.description ?? "nil", privacy: .public))")
             
             await cookieStore.deleteCookie(cookie)
-            HTTPCookieStorage.altstore.deleteCookie(cookie)
-            HTTPCookieStorage.shared.deleteCookie(cookie) // Clear up any legacy cookies just in case.
+            HTTPCookieStorage.shared.deleteCookie(cookie)
         }
         
         Logger.main.info("Cleared Patreon cookie cache!")
@@ -421,7 +361,7 @@ private extension PatreonAPI
         let encodedRedirectURI = ("https://rileytestut.com/patreon/altstore" as NSString).addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
         let encodedOauthCode = (oauthCode as NSString).addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
         
-        let body = "code=\(encodedOauthCode)&grant_type=authorization_code&client_id=\(self.clientID)&client_secret=\(self.clientSecret)&redirect_uri=\(encodedRedirectURI)"
+        let body = "code=\(encodedOauthCode)&grant_type=authorization_code&client_id=\(clientID)&client_secret=\(clientSecret)&redirect_uri=\(encodedRedirectURI)"
         
         let requestURL = URL(string: "/api/oauth2/token", relativeTo: self.baseURL)!
         
@@ -452,8 +392,8 @@ private extension PatreonAPI
         var components = URLComponents(string: "/api/oauth2/token")!
         components.queryItems = [URLQueryItem(name: "grant_type", value: "refresh_token"),
                                  URLQueryItem(name: "refresh_token", value: refreshToken),
-                                 URLQueryItem(name: "client_id", value: self.clientID),
-                                 URLQueryItem(name: "client_secret", value: self.clientSecret)]
+                                 URLQueryItem(name: "client_id", value: clientID),
+                                 URLQueryItem(name: "client_secret", value: clientSecret)]
         
         let requestURL = components.url(relativeTo: self.baseURL)!
         
@@ -495,78 +435,40 @@ private extension PatreonAPI
             request.setValue("Bearer " + accessToken, forHTTPHeaderField: "Authorization")
         }
         
-        func send(retryDelay: TimeInterval = 1.0, completion: @escaping (Result<ResponseType, Swift.Error>) -> Void)
-        {
-            let task = self.session.dataTask(with: request) { (data, response, error) in
-                do
+        let task = self.session.dataTask(with: request) { (data, response, error) in
+            do
+            {
+                let data = try Result(data, error).get()
+                
+                if let response = response as? HTTPURLResponse, response.statusCode == 401
                 {
-                    let data = try Result(data, error).get()
-                    
-                    if let response = response as? HTTPURLResponse
+                    switch authorizationType
                     {
-                        switch response.statusCode
-                        {
-                        case 401:
-                            // Unauthorized
-                            switch authorizationType
+                    case .creator: completion(.failure(PatreonAPIError(.invalidAccessToken)))
+                    case .none: completion(.failure(PatreonAPIError(.notAuthenticated)))
+                    case .user:
+                        self.refreshAccessToken() { (result) in
+                            switch result
                             {
-                            case .creator: completion(.failure(PatreonAPIError(.invalidAccessToken)))
-                            case .none: completion(.failure(PatreonAPIError(.notAuthenticated)))
-                            case .user:
-                                self.refreshAccessToken() { (result) in
-                                    switch result
-                                    {
-                                    case .failure(let error): completion(.failure(error))
-                                    case .success: self.send(request, authorizationType: authorizationType, completion: completion)
-                                    }
-                                }
+                            case .failure(let error): completion(.failure(error))
+                            case .success: self.send(request, authorizationType: authorizationType, completion: completion)
                             }
-                            
-                            return
-                            
-                        case 429:
-                            // Rate Limited
-                            let rateLimitDelay: TimeInterval
-                            if let delayString = response.value(forHTTPHeaderField: "Retry-After"), let delay = TimeInterval(delayString)
-                            {
-                                rateLimitDelay = delay
-                            }
-                            else
-                            {
-                                rateLimitDelay = retryDelay
-                            }
-                            
-                            guard rateLimitDelay <= 60 else {
-                                // Assume request failed.
-                                return completion(.failure(PatreonAPIError(.rateLimitExceeded)))
-                            }
-                            
-                            Logger.main.error("Patreon API rate limit exceeded. Retrying request after delay: \(rateLimitDelay)")
-                            
-                            DispatchQueue.global().asyncAfter(deadline: .now() + Double(rateLimitDelay)) {
-                                // Double previous delay, in case Patreon API doesn't return Retry-After header.
-                                send(retryDelay: rateLimitDelay * 2, completion: completion)
-                            }
-                            
-                            return
-                            
-                        default: break
                         }
                     }
                     
-                    let response = try JSONDecoder().decode(ResponseType.self, from: data)
-                    completion(.success(response))
+                    return
                 }
-                catch let error
-                {
-                    completion(.failure(error))
-                }
+                
+                let response = try JSONDecoder().decode(ResponseType.self, from: data)
+                completion(.success(response))
             }
-            
-            task.resume()
+            catch let error
+            {
+                completion(.failure(error))
+            }
         }
         
-        send(completion: completion)
+        task.resume()
     }
 }
 

@@ -11,7 +11,7 @@ import Foundation
 import AltStoreCore
 
 @objc(RemoveAppBackupOperation)
-class RemoveAppBackupOperation: ResultOperation<Void>, @unchecked Sendable
+class RemoveAppBackupOperation: ResultOperation<Void>
 {
     let context: InstallAppOperationContext
     

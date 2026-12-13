@@ -20,7 +20,7 @@ private let ReceivedWillMigrateDatabaseNotification: @convention(c) (CFNotificat
     DatabaseManager.shared.receivedWillMigrateDatabaseNotification()
 }
 
-fileprivate class PersistentContainer: RSTPersistentContainer, @unchecked Sendable
+fileprivate class PersistentContainer: RSTPersistentContainer
 {
     override class func defaultDirectoryURL() -> URL
     {
@@ -272,16 +272,6 @@ public extension DatabaseManager
         let patreonAccount = PatreonAccount.first(satisfying: predicate, in: context, requestProperties: [\.relationshipKeyPathsForPrefetching: [#keyPath(PatreonAccount._pledges)]])
         return patreonAccount
     }
-    
-    func socialWebAccount(in context: NSManagedObjectContext = DatabaseManager.shared.viewContext) -> SocialWebAccount?
-    {
-        guard let socialWebAccountID = Keychain.shared.socialWebAccountID else { return nil }
-            
-        let predicate = NSPredicate(format: "%K == %@", #keyPath(SocialWebAccount.identifier), socialWebAccountID)
-        
-        let socialWebAccount = SocialWebAccount.first(satisfying: predicate, in: context)
-        return socialWebAccount
-    }
 }
 
 private extension DatabaseManager
@@ -308,19 +298,6 @@ private extension DatabaseManager
             // Make sure to always update source URL to be current.
             try! altStoreSource.setSourceURL(Source.altStoreSourceURL)
             
-            #if MARKETPLACE
-            
-            let storeBuildVersion = localApp.buildVersion
-            
-            #else
-            
-            //TODO: Support build versions.
-            // For backwards compatibility reasons, we cannot use localApp's buildVersion as storeBuildVersion,
-            // or else the latest update will _always_ be considered new because we don't use buildVersions in our source (yet).
-            let storeBuildVersion: String? = nil
-            
-            #endif
-            
             let storeApp: StoreApp
             
             if let app = StoreApp.first(satisfying: NSPredicate(format: "%K == %@", #keyPath(StoreApp.bundleIdentifier), StoreApp.altstoreAppID), in: context)
@@ -329,7 +306,7 @@ private extension DatabaseManager
             }
             else
             {
-                storeApp = StoreApp.makeAltStoreApp(version: localApp.version, buildVersion: storeBuildVersion, in: context)
+                storeApp = StoreApp.makeAltStoreApp(version: localApp.version, buildVersion: nil, in: context)
                 storeApp.source = altStoreSource
             }
                         
@@ -342,7 +319,10 @@ private extension DatabaseManager
             }
             else
             {
-                installedApp = InstalledApp(resignedApp: localApp, originalBundleIdentifier: StoreApp.altstoreAppID, certificateSerialNumber: serialNumber, storeBuildVersion: storeBuildVersion, context: context)
+                //TODO: Support build versions.
+                // For backwards compatibility reasons, we cannot use localApp's buildVersion as storeBuildVersion,
+                // or else the latest update will _always_ be considered new because we don't use buildVersions in our source (yet).
+                installedApp = InstalledApp(resignedApp: localApp, originalBundleIdentifier: StoreApp.altstoreAppID, certificateSerialNumber: serialNumber, storeBuildVersion: nil, context: context)
                 installedApp.storeApp = storeApp
             }
             
@@ -422,14 +402,7 @@ private extension DatabaseManager
             let cachedExpirationDate = installedApp.expirationDate
                         
             // Must go after comparing versions to see if we need to update our cached AltStore app bundle.
-            installedApp.update(resignedApp: localApp, certificateSerialNumber: serialNumber, storeBuildVersion: storeBuildVersion)
-            
-            // DON'T override app version with ALTVersion now that source versions must match CFBundleShortVersionString.
-            // if let version = Bundle.main.object(forInfoDictionaryKey: "ALTVersion") as? String
-            // {
-            //     // Override app version if ALTVersion key exists.
-            //     installedApp.version = version
-            // }
+            installedApp.update(resignedApp: localApp, certificateSerialNumber: serialNumber, storeBuildVersion: nil)
             
             if installedApp.refreshedDate < cachedRefreshedDate
             {

@@ -9,7 +9,7 @@
 import Foundation
 import Network
 
-public extension Connection where Self: Sendable
+public extension Connection
 {
     func send(_ data: Data, completionHandler: @escaping (Result<Void, ALTServerError>) -> Void)
     {

@@ -30,7 +30,7 @@ extension UpdatePatronsOperation
     }
 }
 
-class UpdatePatronsOperation: ResultOperation<Void>, @unchecked Sendable
+class UpdatePatronsOperation: ResultOperation<Void>
 {
     let context: NSManagedObjectContext
     
@@ -60,7 +60,7 @@ class UpdatePatronsOperation: ResultOperation<Void>, @unchecked Sendable
                 Keychain.shared.patreonCreatorAccessToken = response.accessToken
                 
                 let previousRefreshID = UserDefaults.shared.patronsRefreshID
-                guard response.refreshID != previousRefreshID && UserDefaults.shared.shouldFetchFriendZonePatrons else {
+                guard response.refreshID != previousRefreshID else {
                     self.finish(.success(()))
                     return
                 }
@@ -84,7 +84,6 @@ class UpdatePatronsOperation: ResultOperation<Void>, @unchecked Sendable
                             try self.context.save()
                             
                             UserDefaults.shared.patronsRefreshID = response.refreshID
-                            UserDefaults.shared.shouldFetchFriendZonePatrons = false // Disable fetching friend zone patrons until user navigates to Patreon screen again.
                             
                             self.finish(.success(()))
                             

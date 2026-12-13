@@ -34,7 +34,7 @@ extension VerifyAppOperation
 }
 
 @objc(VerifyAppOperation)
-class VerifyAppOperation: ResultOperation<Void>, @unchecked Sendable
+class VerifyAppOperation: ResultOperation<Void>
 {
     let permissionsMode: PermissionReviewMode
     let context: InstallAppOperationContext
@@ -66,7 +66,7 @@ class VerifyAppOperation: ResultOperation<Void>, @unchecked Sendable
             Logger.sideload.notice("Verifying app \(self.context.bundleIdentifier, privacy: .public)...")
             
             guard app.bundleIdentifier == self.context.bundleIdentifier else {
-                throw VerificationError.mismatchedBundleID(self.context.bundleIdentifier, expectedBundleID: app.bundleIdentifier, app: app)
+                throw VerificationError.mismatchedBundleIdentifiers(sourceBundleID: self.context.bundleIdentifier, app: app)
             }
             
             guard ProcessInfo.processInfo.isOperatingSystemAtLeast(app.minimumiOSVersion) else {
@@ -256,40 +256,18 @@ private extension VerifyAppOperation
         }
         catch let error as VerificationError where error.code == .undeclaredPermissions
         {
-            #if !BETA
-            throw error
-            #endif
-                        
             if let recommendedSources = UserDefaults.shared.recommendedSources, let (sourceID, sourceURL) = await $storeApp.perform({ $0.source.map { ($0.identifier, $0.sourceURL) } })
             {
                 let normalizedSourceURL = try? sourceURL.normalized()
                 
                 let isRecommended = recommendedSources.contains { $0.identifier == sourceID || (try? $0.sourceURL?.normalized()) == normalizedSourceURL }
                 guard !isRecommended else {
-                    // Don't enforce permission checking for Recommended Sources while 2.0 is in beta.
+                    // Don't enforce permission checking for Recommended Sources for now.
                     return localPermissions
                 }
             }
             
-            // While in beta, allow users to temporarily bypass permissions alert
-            // so source maintainers have time to update their sources.
-            guard let presentingViewController = self.context.presentingViewController else { throw error }
-            
-            let message = NSLocalizedString("While AltStore 2.0 is in beta, you may choose to ignore this warning at your own risk until the source is updated.", comment: "")
-            
-            let ignoreAction = await UIAlertAction(title: NSLocalizedString("Install Anyway", comment: ""), style: .destructive)
-            let viewPermissionsAction = await UIAlertAction(title: NSLocalizedString("View Permisions", comment: ""), style: .default)
-            
-            while true
-            {
-                let action = try await presentingViewController.presentConfirmationAlert(title: error.errorFailureReason,
-                                                                                         message: message,
-                                                                                         actions: [ignoreAction, viewPermissionsAction])
-                
-                guard action == viewPermissionsAction else { break } // break loop to continue with installation (unless we're viewing permissions).
-                
-                await presentingViewController.presentAlert(title: NSLocalizedString("Undeclared Permissions", comment: ""), message: error.recoverySuggestion)
-            }
+            throw error
         }
         
         return localPermissions

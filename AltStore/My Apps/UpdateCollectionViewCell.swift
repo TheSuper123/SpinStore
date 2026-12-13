@@ -27,9 +27,7 @@ extension UpdateCollectionViewCell
     
     @IBOutlet var bannerView: AppBannerView!
     @IBOutlet var versionDescriptionTextView: CollapsingTextView!
-    @IBOutlet var fediverseInteractionsView: FediverseInteractionsView!
     
-    @IBOutlet private var stackView: UIStackView!
     @IBOutlet private var blurView: UIVisualEffectView!
     
     private var originalTintColor: UIColor?
@@ -44,14 +42,8 @@ extension UpdateCollectionViewCell
         
         self.bannerView.backgroundEffectView.isHidden = true
         
-        self.fediverseInteractionsView.layoutMargins.left = self.bannerView.layoutMargins.left
-        self.fediverseInteractionsView.layoutMargins.right = self.bannerView.layoutMargins.right
-        
         self.blurView.layer.cornerRadius = 20
         self.blurView.layer.masksToBounds = true
-        
-        // Prevent extra space above version description
-        self.stackView.setCustomSpacing(0.0, after: bannerView)
         
         self.update()
     }
@@ -117,8 +109,6 @@ private extension UpdateCollectionViewCell
         
         self.blurView.backgroundColor = self.originalTintColor ?? self.tintColor
         self.bannerView.button.progressTintColor = self.originalTintColor ?? self.tintColor
-        
-        self.bannerView.layoutMargins.bottom = 0
         
         self.setNeedsLayout()
         self.layoutIfNeeded()

@@ -21,7 +21,7 @@ extension BackupAppOperation
 }
 
 @objc(BackupAppOperation)
-class BackupAppOperation: ResultOperation<Void>, @unchecked Sendable
+class BackupAppOperation: ResultOperation<Void>
 {
     let action: Action
     let context: InstallAppOperationContext

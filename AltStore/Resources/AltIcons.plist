@@ -2,34 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>glass</key>
+	<key>modern</key>
 	<array>
 		<dict>
 			<key>name</key>
 			<string>AltStore</string>
 			<key>imageName</key>
 			<string>AppIcon</string>
-		</dict>
-		<dict>
-			<key>name</key>
-			<string>Japan</string>
-			<key>imageName</key>
-			<string>AppIcon_Japan</string>
-		</dict>
-		<dict>
-			<key>name</key>
-			<string>Brazil</string>
-			<key>imageName</key>
-			<string>AppIcon_Brazil</string>
-		</dict>
-	</array>
-	<key>modern</key>
-	<array>
-		<dict>
-			<key>name</key>
-			<string>Turquoise</string>
-			<key>imageName</key>
-			<string>Turquoise</string>
 		</dict>
 		<dict>
 			<key>name</key>
@@ -141,15 +120,6 @@
 			<string>Inverted Prototype</string>
 			<key>imageName</key>
 			<string>Inverted Prototype</string>
-		</dict>
-	</array>
-	<key>promo</key>
-	<array>
-		<dict>
-			<key>name</key>
-			<string>Day One</string>
-			<key>imageName</key>
-			<string>DayOne</string>
 		</dict>
 	</array>
 </dict>

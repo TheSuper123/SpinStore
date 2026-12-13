@@ -15,7 +15,7 @@ public extension CodingUserInfoKey
     static let sourceURL = CodingUserInfoKey(rawValue: "sourceURL")!
 }
 
-public final class JSONDecoder: Foundation.JSONDecoder, @unchecked Sendable
+public final class JSONDecoder: Foundation.JSONDecoder
 {
     @DecoderItem(key: .managedObjectContext)
     public var managedObjectContext: NSManagedObjectContext?

@@ -43,22 +43,18 @@ extension AltAppIconsViewController
 {
     private enum Section: String, CaseIterable, Decodable, CodingKeyRepresentable
     {
-        case glass
         case modern
         case gradient
         case recessed
         case classic
-        case promo
         
         var localizedName: String {
             switch self
             {
-            case .glass: return NSLocalizedString("Liquid Glass", comment: "")
             case .modern: return NSLocalizedString("Modern", comment: "")
             case .gradient: return NSLocalizedString("Gradient", comment: "")
             case .recessed: return NSLocalizedString("Recessed", comment: "")
             case .classic: return NSLocalizedString("Classic", comment: "")
-            case .promo: return NSLocalizedString("Promo", comment: "")
             }
         }
     }
@@ -83,33 +79,12 @@ class AltAppIconsViewController: UICollectionViewController
         
         self.collectionView.backgroundColor = UIColor(resource: .settingsBackground)
         
-        if #available(iOS 26, *)
-        {
-            let textAttributes = [NSAttributedString.Key.foregroundColor: UIColor.white]
-            
-            let appearance = UINavigationBarAppearance()
-            appearance.configureWithDefaultBackground()
-            appearance.shadowColor = nil
-            appearance.titleTextAttributes = textAttributes
-            appearance.largeTitleTextAttributes = textAttributes
-            
-            self.navigationItem.standardAppearance = appearance
-            self.navigationItem.scrollEdgeAppearance = appearance
-        }
-        
         do
         {
             let fileURL = Bundle.main.url(forResource: "AltIcons", withExtension: "plist")!
             let data = try Data(contentsOf: fileURL)
             
-            var icons = try PropertyListDecoder().decode([Section: [AltIcon]].self, from: data)
-            
-            if Keychain.shared.stripeEmailAddress == nil
-            {
-                // Remove all promo icons unless user has linked Stripe account with PAL subscription
-                icons[.promo] = []
-            }
-            
+            let icons = try PropertyListDecoder().decode([Section: [AltIcon]].self, from: data)
             self.iconsBySection = icons
         }
         catch
@@ -169,7 +144,7 @@ private extension AltAppIconsViewController
             var config = cell.defaultContentConfiguration()
             config.text = icon.name
             config.textProperties.font = font
-            config.textProperties.color = .white
+            config.textProperties.color = .label
             
             let image = UIImage(named: icon.imageName)
             config.image = image
@@ -198,6 +173,9 @@ private extension AltAppIconsViewController
                 return .white.withAlphaComponent(0.25)
             }
             cell.backgroundConfiguration = backgroundConfiguration
+                        
+            // Ensure text is legible on green background.
+            cell.overrideUserInterfaceStyle = .dark
         }
         
         return dataSource

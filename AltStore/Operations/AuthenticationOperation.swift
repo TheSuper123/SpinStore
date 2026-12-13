@@ -38,7 +38,7 @@ enum AuthenticationErrorCode: Int, ALTErrorEnum, CaseIterable
 }
 
 @objc(AuthenticationOperation)
-class AuthenticationOperation: ResultOperation<(ALTTeam, ALTCertificate, ALTAppleAPISession)>, @unchecked Sendable
+class AuthenticationOperation: ResultOperation<(ALTTeam, ALTCertificate, ALTAppleAPISession)>
 {
     let context: AuthenticatedOperationContext
     

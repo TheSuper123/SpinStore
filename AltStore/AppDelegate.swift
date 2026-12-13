@@ -24,16 +24,12 @@ extension AppDelegate
     static let openPatreonSettingsDeepLinkNotification = Notification.Name("com.rileytestut.AltStore.OpenPatreonSettingsDeepLinkNotification")
     static let importAppDeepLinkNotification = Notification.Name("com.rileytestut.AltStore.ImportAppDeepLinkNotification")
     static let addSourceDeepLinkNotification = Notification.Name("com.rileytestut.AltStore.AddSourceDeepLinkNotification")
-    static let viewAppDeepLinkNotification = Notification.Name("com.rileytestut.AltStore.ViewAppDeepLinkNotification")
-    static let searchDeepLinkNotification = Notification.Name("com.rileytestut.AltStore.SearchDeepLinkNotification")
     
     static let appBackupDidFinish = Notification.Name("com.rileytestut.AltStore.AppBackupDidFinish")
     
     static let importAppDeepLinkURLKey = "fileURL"
     static let appBackupResultKey = "result"
     static let addSourceDeepLinkURLKey = "sourceURL"
-    static let viewAppDeepLinkStoreAppKey = "storeApp"
-    static let searchDeepLinkQueryKey = "query"
 }
 
 @UIApplicationMain
@@ -67,9 +63,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         
         ServerManager.shared.startDiscovering()
         
-        SecureValueTransformer.register()
-        
-        HTTPCookieStorage.migrateLocalPatreonCookiesIfNeeded()
+        SecureValueTransformer.register()        
         
         if UserDefaults.standard.firstLaunch == nil
         {
@@ -83,13 +77,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         UserDefaults.standard.isDebugModeEnabled = true
         #endif
         
-        let iOS26_1 = OperatingSystemVersion(majorVersion: 26, minorVersion: 1, patchVersion: 0)
-        let iOS26_2 = OperatingSystemVersion(majorVersion: 26, minorVersion: 2, patchVersion: 0)
-        if ProcessInfo.processInfo.isOperatingSystemAtLeast(iOS26_1) && !ProcessInfo.processInfo.isOperatingSystemAtLeast(iOS26_2)
-        {
-            UserDefaults.standard.isDebugModeEnabled = true
-        }
-                
         self.prepareForBackgroundFetch()
         
         return true
@@ -416,11 +403,7 @@ private extension AppDelegate
                         guard let previousVersion = previousUpdate[#keyPath(InstalledApp.storeApp.latestSupportedVersion.version)] else { continue }
                         
                         // previousUpdate might not contain buildVersion, but if it does then map empty string to nil to match AppVersion.
-                        var previousBuildVersion = previousUpdate[#keyPath(InstalledApp.storeApp.latestSupportedVersion._buildVersion)]
-                        if previousBuildVersion == ""
-                        {
-                            previousBuildVersion = nil
-                        }
+                        let previousBuildVersion = previousUpdate[#keyPath(InstalledApp.storeApp.latestSupportedVersion._buildVersion)].map { $0.isEmpty ? nil : "" }
                         
                         // Only show notification if previous latestSupportedVersion does not _exactly_ match current latestSupportedVersion.
                         guard previousVersion != latestSupportedVersion.version || previousBuildVersion != latestSupportedVersion.buildVersion  else { continue }
@@ -459,10 +442,7 @@ private extension AppDelegate
                 }
 
                 DispatchQueue.main.async {
-                    UNUserNotificationCenter.current().setBadgeCount(updates.count) { error in
-                        guard let error else { return }
-                        Logger.main.error("Failed to update app icon badge count. \(error.localizedDescription, privacy: .public)")
-                    }
+                    UIApplication.shared.applicationIconBadgeNumber = updates.count
                 }
                 
                 completionHandler(.success(sources))

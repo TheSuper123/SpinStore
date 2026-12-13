@@ -12,13 +12,10 @@ import UIKit
 public extension Source
 {
     static let altStoreIdentifier = try! Source.sourceID(from: Source.altStoreSourceURL)
-    static let epicGamesSourceID = "content-download-egs.distro.on.epicgames.com/ios/altstore/source.json"
     
     #if STAGING
     
-    #if MARKETPLACE
-    static let altStoreSourceURL = URL(string: "https://f000.backblazeb2.com/file/altstore-staging/marketplace-staging.json")!
-    #elseif ALPHA
+    #if ALPHA
     static let altStoreSourceURL = URL(string: "https://f000.backblazeb2.com/file/altstore-staging/sources/alpha/apps-alpha-staging.json")!
     #else
     static let altStoreSourceURL = URL(string: "https://f000.backblazeb2.com/file/altstore-staging/apps-staging.json")!
@@ -26,9 +23,7 @@ public extension Source
     
     #else
     
-    #if MARKETPLACE
-    static let altStoreSourceURL = URL(string: "https://marketplace.altstore.io")!
-    #elseif ALPHA
+    #if ALPHA
     static let altStoreSourceURL = URL(string: "https://alpha.altstore.io/")!
     #else
     static let altStoreSourceURL = URL(string: "https://apps.altstore.io/")!
@@ -131,13 +126,6 @@ public class Source: NSManagedObject, Fetchable, Decodable
         case news
         case featuredApps
         case userInfo
-        
-        // Localized
-        case localizedDescriptions
-        case localizedSubtitles
-        
-        // Legacy
-        case legacyLocalizedDescriptions = "_localizedDescriptions"
     }
     
     private override init(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?)
@@ -158,28 +146,12 @@ public class Source: NSManagedObject, Fetchable, Decodable
             self.name = try container.decode(String.self, forKey: .name)
             
             // Optional Values
+            self.subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
             self.websiteURL = try container.decodeIfPresent(URL.self, forKey: .websiteURL)
+            self.localizedDescription = try container.decodeIfPresent(String.self, forKey: .localizedDescription)
             self.iconURL = try container.decodeIfPresent(URL.self, forKey: .iconURL)
             self.headerImageURL = try container.decodeIfPresent(URL.self, forKey: .headerImageURL)
             self.patreonURL = try container.decodeIfPresent(URL.self, forKey: .patreonURL)
-            
-            if let localizedDescription = try container.decodeLocalizedValue(String.self, forKey: .localizedDescriptions) ?? container.decodeLocalizedValue(String.self, forKey: .legacyLocalizedDescriptions)
-            {
-                self.localizedDescription = localizedDescription
-            }
-            else
-            {
-                self.localizedDescription = try container.decodeIfPresent(String.self, forKey: .localizedDescription)
-            }
-            
-            if let localizedSubtitle = try container.decodeLocalizedValue(String.self, forKey: .localizedSubtitles)
-            {
-                self.subtitle = localizedSubtitle
-            }
-            else
-            {
-                self.subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
-            }
             
             if let tintColorHex = try container.decodeIfPresent(String.self, forKey: .tintColor)
             {
@@ -285,13 +257,6 @@ public extension Source
         
         let lastUpdatedDate = allDates.sorted().last
         return lastUpdatedDate
-    }
-    
-    var shareURL: URL? {
-        guard let host = self.sourceURL.host() else { return nil }
-        
-        let shareURL = URL(string: "https://altstore.io/source/\(host)\(self.sourceURL.path())")
-        return shareURL
     }
 }
 

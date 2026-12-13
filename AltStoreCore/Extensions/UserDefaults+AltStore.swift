@@ -38,7 +38,6 @@ public extension UserDefaults
     @NSManaged var patchedApps: [String]?
     
     @NSManaged var patronsRefreshID: String?
-    @NSManaged var shouldFetchFriendZonePatrons: Bool
     
     @NSManaged var skipPatreonDownloads: Bool
     
@@ -78,7 +77,6 @@ public extension UserDefaults
     
     @NSManaged var permissionCheckingDisabled: Bool
     @NSManaged var responseCachingDisabled: Bool
-    @NSManaged var shouldManageInstalledApps: Bool
     
     class func registerDefaults()
     {
@@ -98,34 +96,17 @@ public extension UserDefaults
         (ProcessInfo.processInfo.isOperatingSystemAtLeast(ios14) && !ProcessInfo.processInfo.isOperatingSystemAtLeast(ios15_7_2)) ||
         (ProcessInfo.processInfo.isOperatingSystemAtLeast(ios16) && !ProcessInfo.processInfo.isOperatingSystemAtLeast(ios16_2))
         
-        let ios18 = OperatingSystemVersion(majorVersion: 18, minorVersion: 0, patchVersion: 0)
-        
         #if DEBUG
         let permissionCheckingDisabled = true
         #else
         let permissionCheckingDisabled = false
         #endif
         
-        #if MARKETPLACE
-        var shouldManageInstalledApps = ProcessInfo.processInfo.isOperatingSystemAtLeast(ios18)
-        
-        let iOS26_1 = OperatingSystemVersion(majorVersion: 26, minorVersion: 1, patchVersion: 0)
-        let iOS26_2 = OperatingSystemVersion(majorVersion: 26, minorVersion: 2, patchVersion: 0)
-        if ProcessInfo.processInfo.isOperatingSystemAtLeast(iOS26_1) && !ProcessInfo.processInfo.isOperatingSystemAtLeast(iOS26_2)
-        {
-            // Disable auto-managing apps on iOS 26.1.
-            shouldManageInstalledApps = false
-        }
-        
-        #else
-        let shouldManageInstalledApps = false
-        #endif
-        
         // Pre-iOS 15 doesn't support custom sorting, so default to sorting by name.
         // Otherwise, default to `default` sorting (a.k.a. "source order").
         let preferredAppSorting: AppSorting = if #available(iOS 15, *) { .default } else { .name }
         
-        var defaults = [
+        let defaults = [
             #keyPath(UserDefaults.isBackgroundRefreshEnabled): true,
             #keyPath(UserDefaults.isLegacyDeactivationSupported): isLegacyDeactivationSupported,
             #keyPath(UserDefaults.activeAppLimitIncludesExtensions): activeAppLimitIncludesExtensions,
@@ -135,12 +116,7 @@ public extension UserDefaults
             #keyPath(UserDefaults.isCowExploitSupported): isMacDirtyCowSupported,
             #keyPath(UserDefaults.permissionCheckingDisabled): permissionCheckingDisabled,
             #keyPath(UserDefaults._preferredAppSorting): preferredAppSorting.rawValue,
-            #keyPath(UserDefaults.shouldManageInstalledApps): shouldManageInstalledApps,
         ] as [String: Any]
-        
-        #if MARKETPLACE
-        defaults[#keyPath(UserDefaults.isBackgroundRefreshEnabled)] = false
-        #endif
         
         UserDefaults.standard.register(defaults: defaults)
         UserDefaults.shared.register(defaults: defaults)
@@ -155,12 +131,4 @@ public extension UserDefaults
         UserDefaults.standard.responseCachingDisabled = false
         #endif
     }
-}
-
-public extension UserDefaults
-{
-    // Remote flags
-    
-    @NSManaged var fediverseInteractionsDisabled: Bool
-    @NSManaged var epicGamesExcludedRegions: [String]?
 }

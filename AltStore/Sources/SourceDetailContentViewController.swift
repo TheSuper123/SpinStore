@@ -188,7 +188,9 @@ private extension SourceDetailContentViewController
             cell.layoutMargins = .zero
             cell.contentView.layoutMargins = .zero
             
-            cell.configure(with: newsItem)
+            cell.titleLabel.text = newsItem.title
+            cell.captionLabel.text = newsItem.caption
+            cell.contentBackgroundView.backgroundColor = newsItem.tintColor
             
             cell.imageView.image = nil
             cell.imageView.isHidden = true
@@ -258,10 +260,6 @@ private extension SourceDetailContentViewController
             {
                 let app = dataSource.item(at: indexPath)
                 Logger.main.debug("Failed to fetch app icon from \(app.iconURL, privacy: .public). \(error.localizedDescription, privacy: .public)")
-            }
-            else
-            {
-                cell.bannerView.iconImageView.backgroundColor = .clear
             }
         }
         
@@ -407,30 +405,26 @@ private extension SourceDetailContentViewController
     {
         do
         {
-            let task: Task<AsyncManaged<InstalledApp>, Error>
-            
-            if let installedApp = storeApp.installedApp, installedApp.isUpdateAvailable
-            {
-                let (updateTask, _) = await AppManager.shared.updateAsync(installedApp, presentingViewController: self.navigationController) // navigationController for correct fallback logic if we're dismissed.
-                task = updateTask
-            }
-            else
-            {
-                let (installTask, _) = await AppManager.shared.installAsync(storeApp, presentingViewController: self.navigationController) // navigationController for correct fallback logic if we're dismissed.
-                task = installTask
-            }
-            
-            UIView.performWithoutAnimation {
-                guard let index = self.appsDataSource.items.firstIndex(of: storeApp) else {
-                    self.collectionView.reloadSections([Section.featuredApps.rawValue])
-                    return
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                if let installedApp = storeApp.installedApp, installedApp.isUpdateAvailable
+                {
+                    AppManager.shared.update(installedApp, presentingViewController: self) { result in
+                        continuation.resume(with: result.map { _ in () })
+                    }
+                    
+                    reload()
                 }
-                
-                let indexPath = IndexPath(item: index, section: Section.featuredApps.rawValue)
-                self.collectionView.reloadItems(at: [indexPath])
+                else
+                {
+                    Task<Void, Never> { @MainActor in
+                        await AppManager.shared.installAsync(storeApp, presentingViewController: self) { result in
+                            continuation.resume(with: result.map { _ in () })
+                        }
+                        
+                        reload()
+                    }
+                }
             }
-            
-            _ = try await task.value
         }
         catch is CancellationError {}
         catch
@@ -441,6 +435,24 @@ private extension SourceDetailContentViewController
         }
         
         self.collectionView.reloadSections([Section.featuredApps.rawValue])
+        
+        func reload()
+        {
+            UIView.performWithoutAnimation {
+                guard let index = self.appsDataSource.items.firstIndex(of: storeApp) else {
+                    self.collectionView.reloadSections([Section.featuredApps.rawValue])
+                    return
+                }
+                
+                let indexPath = IndexPath(item: index, section: Section.featuredApps.rawValue)
+                self.collectionView.reloadItems(at: [indexPath])
+            }
+        }
+    }
+    
+    func open(_ installedApp: InstalledApp)
+    {
+        UIApplication.shared.open(installedApp.openAppURL)
     }
     
     @objc func didChangeApps(_ notification: Notification)

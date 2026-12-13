@@ -1,5 +1,16 @@
 inhibit_all_warnings!
 
+target 'AltStore' do
+  platform :ios, '14.0'
+
+  use_frameworks!
+
+  # Pods for AltStore
+  pod 'Nuke', '~> 10.0'
+  pod 'AppCenter', '~> 5.0'
+
+end
+
 target 'AltServer' do
   platform :macos, '11'
 
@@ -8,6 +19,16 @@ target 'AltServer' do
   # Pods for AltServer
   pod 'STPrivilegedTask', :git => 'https://github.com/rileytestut/STPrivilegedTask.git'
   pod 'Sparkle', '~> 2.3'
+
+end
+
+target 'AltStoreCore' do
+  platform :ios, '14.0'
+
+  use_frameworks!
+
+  # Pods for AltServer
+  pod 'KeychainAccess', '~> 4.2.0'
 
 end
 

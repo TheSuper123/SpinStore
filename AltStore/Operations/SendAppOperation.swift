@@ -12,7 +12,7 @@ import Network
 import AltStoreCore
 
 @objc(SendAppOperation)
-class SendAppOperation: ResultOperation<ServerConnection>, @unchecked Sendable
+class SendAppOperation: ResultOperation<ServerConnection>
 {
     let context: InstallAppOperationContext
     

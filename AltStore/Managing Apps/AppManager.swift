@@ -13,7 +13,6 @@ import MobileCoreServices
 import Intents
 import Combine
 import WidgetKit
-import UniformTypeIdentifiers
 
 import AltStoreCore
 import AltSign
@@ -97,17 +96,6 @@ extension AppManager
 {
     func update()
     {
-        #if MARKETPLACE
-        
-        if #available(iOS 17.4, *)
-        {
-            Task<Void, Never>(priority: .medium) {
-                await AppMarketplace.shared.update()
-            }
-        }
-        
-        #else
-        
         DatabaseManager.shared.persistentContainer.performBackgroundTask { (context) in
             #if targetEnvironment(simulator)
             // Apps aren't ever actually installed to simulator, so just do nothing rather than delete them from database.
@@ -199,8 +187,6 @@ extension AppManager
                 print("Failed to remove cached apps.", error)
             }
         }
-        
-        #endif
     }
     
     @discardableResult
@@ -345,19 +331,16 @@ extension AppManager
         }
     }
     
-    func add(@AsyncManaged _ source: Source, message: String? = NSLocalizedString("Make sure to only add sources that you trust.", comment: ""), showConfirmationAlert: Bool = true, presentingViewController: UIViewController) async throws
+    func add(@AsyncManaged _ source: Source, message: String? = NSLocalizedString("Make sure to only add sources that you trust.", comment: ""), presentingViewController: UIViewController) async throws
     {
         let (sourceName, sourceURL) = await $source.perform { ($0.name, $0.sourceURL) }
         
         let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
         async let fetchedSource = try await self.fetchSource(sourceURL: sourceURL, managedObjectContext: context) // Fetch source async while showing alert.
 
-        if showConfirmationAlert
-        {
-            let title = String(format: NSLocalizedString("Would you like to add the source “%@”?", comment: ""), sourceName)
-            let action = await UIAlertAction(title: NSLocalizedString("Add Source", comment: ""), style: .default)
-            try await presentingViewController.presentConfirmationAlert(title: title, message: message ?? "", primaryAction: action)
-        }
+        let title = String(format: NSLocalizedString("Would you like to add the source “%@”?", comment: ""), sourceName)
+        let action = await UIAlertAction(title: NSLocalizedString("Add Source", comment: ""), style: .default)
+        try await presentingViewController.presentConfirmationAlert(title: title, message: message ?? "", primaryAction: action)
 
         // Wait for fetch to finish before saving context to make
         // sure there isn't already a source with this identifier.
@@ -398,15 +381,16 @@ extension AppManager
     }
     
     @discardableResult
-    func installAsync(@AsyncManaged _ app: StoreApp, presentingViewController: UIViewController?, context: AuthenticatedOperationContext = AuthenticatedOperationContext()) async -> (Task<AsyncManaged<InstalledApp>, Error>, Progress)
+    func installAsync<T: AppProtocol>(@AsyncManaged _ app: T, presentingViewController: UIViewController?, context: AuthenticatedOperationContext = AuthenticatedOperationContext(),
+                                      completionHandler: @escaping (Result<InstalledApp, Error>) -> Void) async -> RefreshGroup
     {
-        @AsyncManaged var storeApp: StoreApp = app
+        @AsyncManaged var installingApp: AppProtocol = app
         var didAddSource = false
         
         do
         {
             // Check if we need to add source first before installing app.
-            if let source = await $app.perform({ $0.source }), try await !source.isAdded
+            if let source = await $app.perform({ $0.storeApp?.source }), try await !source.isAdded
             {
                 // This app's source is not yet added, so add it first.
                 guard let presentingViewController else { throw OperationError.sourceNotAdded(source) }
@@ -434,7 +418,7 @@ extension AppManager
                 }
                 
                 // Fetch persisted StoreApp to use for remainder of operation.
-                storeApp = try await DatabaseManager.shared.viewContext.performAsync {
+                installingApp = try await DatabaseManager.shared.viewContext.performAsync {
                     let fetchRequest = StoreApp.fetchRequest()
                     fetchRequest.predicate = NSPredicate(format: "%K == %@ AND %K == %@",
                                                          #keyPath(StoreApp.bundleIdentifier), appBundleID,
@@ -449,95 +433,24 @@ extension AppManager
         }
         catch
         {
-            let task = Task<AsyncManaged<InstalledApp>, Error> {
-                throw error
-            }
-            task.cancel()
+            completionHandler(.failure(error))
             
-            let progress = Progress.discreteProgress(totalUnitCount: 1)
-            progress.cancel()
-            
-            return (task, progress)
+            let group = RefreshGroup(context: context)
+            group.progress.cancel()
+            return group
         }
         
-        defer {
-            if didAddSource
-            {
-                // Post notification from main queue _after_ assigning progress for it
-                DispatchQueue.main.async { [storeApp] in
-                    NotificationCenter.default.post(name: AppManager.willInstallAppFromNewSourceNotification, object: storeApp)
-                }
+        let group = await $installingApp.perform { self.install($0, presentingViewController: presentingViewController, context: context, completionHandler: completionHandler) }
+        
+        if didAddSource
+        {
+            // Post notification from main queue _after_ assigning progress for it
+            await MainActor.run { [installingApp] in
+                NotificationCenter.default.post(name: AppManager.willInstallAppFromNewSourceNotification, object: installingApp)
             }
         }
         
-        #if MARKETPLACE
-        
-        guard #available(iOS 17.4, *) else { fatalError("MARKETPLACE builds don't support iOS versions prior to 17.4") }
-        
-        let (task, progress) = await AppMarketplace.shared.install(storeApp, presentingViewController: presentingViewController, beginInstallationHandler: nil)
-        return (task, progress)
-        
-        #else
-        
-        let group = await $storeApp.perform {
-            self.installNonMarketplaceApp($0, presentingViewController: presentingViewController, context: context) { _ in }
-        }
-        
-        let task = Task {
-            try await withCheckedThrowingContinuation { continuation in
-                group.completionHandler = { results in
-                    do
-                    {
-                        guard let result = results.values.first else { throw OperationError.unknown() }
-                        continuation.resume(with: result.map { AsyncManaged(wrappedValue: $0) })
-                    }
-                    catch
-                    {
-                        continuation.resume(throwing: error)
-                    }
-                }
-            }
-        }
-        
-        return (task, group.progress)
-        
-        #endif
-    }
-    
-    func updateAsync(@AsyncManaged _ installedApp: InstalledApp, to version: AppVersion? = nil, presentingViewController: UIViewController?, context: AuthenticatedOperationContext = AuthenticatedOperationContext()) async -> (Task<AsyncManaged<InstalledApp>, Error>, Progress)
-    {
-        #if MARKETPLACE
-        
-        guard #available(iOS 17.4, *) else { fatalError("MARKETPLACE builds don't support iOS versions prior to 17.4") }
-
-        let task = await AppMarketplace.shared.update(installedApp, to: version, presentingViewController: presentingViewController, beginInstallationHandler: nil)
-        return task
-
-        #else
-        
-        let group = await $installedApp.perform {
-            self.updateNonMarketplaceApp($0, to: version, presentingViewController: presentingViewController, context: context) { _ in }
-        }
-        
-        let task = Task {
-            try await withCheckedThrowingContinuation { continuation in
-                group.completionHandler = { results in
-                    do
-                    {
-                        guard let result = results.values.first else { throw OperationError.unknown() }
-                        continuation.resume(with: result.map { AsyncManaged(wrappedValue: $0) })
-                    }
-                    catch
-                    {
-                        continuation.resume(throwing: error)
-                    }
-                }
-            }
-        }
-        
-        return (task, group.progress)
-
-        #endif
+        return group
     }
 }
 
@@ -641,19 +554,6 @@ extension AppManager
         self.run([fetchAppIDsOperation], context: authenticationOperation.context)
     }
     
-    func fetchSourceCollections() async throws -> [SourceCollection]
-    {
-        let collections = try await withCheckedThrowingContinuation { continuation in
-            let fetchSourceCollectionsOperation = FetchSourceCollectionsOperation()
-            fetchSourceCollectionsOperation.resultHandler = { result in
-                continuation.resume(with: result)
-            }
-            self.run([fetchSourceCollectionsOperation], context: nil)
-        }
-        
-        return collections
-    }
-    
     @discardableResult
     func updateKnownSources(completionHandler: @escaping (Result<([KnownSource], [KnownSource]), Error>) -> Void) -> UpdateKnownSourcesOperation
     {
@@ -690,46 +590,6 @@ extension AppManager
         }
         
         self.run([updatePatronsOperation], context: nil)
-    }
-    
-    func updateFediverseInteractionsIfNeeded()
-    {
-        guard self.operationQueue.operations.allSatisfy({ !($0 is UpdateFediverseInteractionsOperation) }) else {
-            // There's already an UpdateFediverseInteractionsOperation running.
-            return
-        }
-        
-        let startTime = CFAbsoluteTimeGetCurrent()
-        
-        let operation = UpdateFediverseInteractionsOperation()
-        operation.resultHandler = { (result) in
-            switch result
-            {
-            case .success: Logger.main.info("Updated initial Fediverse interactions in \(CFAbsoluteTimeGetCurrent() - startTime) seconds")
-            case .failure(let error): Logger.main.error("Failed to update initial Fediverse interactions. \(error.localizedDescription, privacy: .public)")
-            }
-        }
-        
-        self.run([operation], context: nil)
-    }
-    
-    func updateRemoteFlagsIfNeeded()
-    {
-        guard self.operationQueue.operations.allSatisfy({ !($0 is UpdateRemoteFlagsOperation) }) else {
-            // There's already an UpdateRemoteFlagsOperation running.
-            return
-        }
-                
-        let operation = UpdateRemoteFlagsOperation()
-        operation.resultHandler = { (result) in
-            switch result
-            {
-            case .success: Logger.main.info("Successfully updated remote flags.")
-            case .failure(let error): Logger.main.error("Failed to update remote flags. \(error.localizedDescription, privacy: .public)")
-            }
-        }
-        
-        self.run([operation], context: nil)
     }
     
     func updateAllSources(completion: @escaping (Result<Void, Error>) -> Void)
@@ -794,10 +654,8 @@ extension AppManager
 
 extension AppManager
 {
-    // Should never be called anymore, but there are some use cases left for classic AltStore.
-    // So rather than making it private (like update()), we rename it to be clear it's not for marketplace apps.
     @discardableResult
-    func installNonMarketplaceApp<T: AppProtocol>(_ app: T, presentingViewController: UIViewController?, context: AuthenticatedOperationContext = AuthenticatedOperationContext(), completionHandler: @escaping (Result<InstalledApp, Error>) -> Void) -> RefreshGroup
+    func install<T: AppProtocol>(_ app: T, presentingViewController: UIViewController?, context: AuthenticatedOperationContext = AuthenticatedOperationContext(), completionHandler: @escaping (Result<InstalledApp, Error>) -> Void) -> RefreshGroup
     {
         let group = RefreshGroup(context: context)
         group.completionHandler = { (results) in
@@ -819,13 +677,11 @@ extension AppManager
     }
     
     @discardableResult
-    private func updateNonMarketplaceApp(_ installedApp: InstalledApp, to version: AppVersion? = nil, presentingViewController: UIViewController?, context: AuthenticatedOperationContext = AuthenticatedOperationContext(), completionHandler: @escaping (Result<InstalledApp, Error>) -> Void) -> RefreshGroup
+    func update(_ installedApp: InstalledApp, to version: AppVersion? = nil, presentingViewController: UIViewController?, context: AuthenticatedOperationContext = AuthenticatedOperationContext(), completionHandler: @escaping (Result<InstalledApp, Error>) -> Void) -> Progress
     {
         guard let appVersion = version ?? installedApp.storeApp?.latestSupportedVersion else {
             completionHandler(.failure(OperationError.appNotFound(name: installedApp.name)))
-            
-            let group = RefreshGroup(context: context)
-            return group
+            return Progress.discreteProgress(totalUnitCount: 1)
         }
         
         let group = RefreshGroup(context: context)
@@ -846,7 +702,7 @@ extension AppManager
         
         self.perform([operation], presentingViewController: presentingViewController, group: group)
         
-        return group
+        return group.progress
     }
     
     @discardableResult
@@ -1154,7 +1010,7 @@ extension AppManager
     }
 }
 
-internal extension AppManager
+private extension AppManager
 {
     enum AppOperation
     {
@@ -1204,10 +1060,7 @@ internal extension AppManager
             }
         }
     }
-}
-
-private extension AppManager
-{
+    
     @discardableResult
     private func perform(_ operations: [AppOperation], presentingViewController: UIViewController?, group: RefreshGroup) -> RefreshGroup
     {
@@ -1272,7 +1125,7 @@ private extension AppManager
                 case .activate(let app) where UserDefaults.standard.isLegacyDeactivationSupported: fallthrough
                 case .refresh(let app):
                     // Check if backup app is installed in place of real app.
-                    let uti = UTType(app.installedBackupAppUTI)
+                    let uti = UTTypeCopyDeclaration(app.installedBackupAppUTI as CFString)?.takeRetainedValue() as NSDictionary?
 
                     if app.certificateSerialNumber != group.context.certificate?.serialNumber ||
                         uti != nil ||
@@ -2178,10 +2031,59 @@ private extension AppManager
             self.log(error, operation: operation.loggedErrorOperation, app: operation.app)
         }
     }
-}
-
-internal extension AppManager
-{
+    
+    func scheduleExpirationWarningLocalNotification(for app: InstalledApp)
+    {
+        let notificationDate = app.expirationDate.addingTimeInterval(-1 * 60 * 60 * 24) // 24 hours before expiration.
+        
+        let timeIntervalUntilNotification = notificationDate.timeIntervalSinceNow
+        guard timeIntervalUntilNotification > 0 else {
+            // Crashes if we pass negative value to UNTimeIntervalNotificationTrigger initializer.
+            return
+        }
+        
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: timeIntervalUntilNotification, repeats: false)
+        
+        let content = UNMutableNotificationContent()
+        content.title = NSLocalizedString("AltStore Expiring Soon", comment: "")
+        content.body = NSLocalizedString("AltStore will expire in 24 hours. Open the app and refresh it to prevent it from expiring.", comment: "")
+        content.sound = .default
+        
+        let request = UNNotificationRequest(identifier: AppManager.expirationWarningNotificationID, content: content, trigger: trigger)
+        UNUserNotificationCenter.current().add(request)
+    }
+    
+    func log(_ error: Error, operation: LoggedError.Operation, app: AppProtocol)
+    {
+        switch error
+        {
+        case is CancellationError: return // Don't log CancellationErrors
+        case let nsError as NSError where nsError.domain == CancellationError()._domain: return
+        default: break
+        }
+        
+        // Sanitize NSError on same thread before performing background task.
+        let sanitizedError = (error as NSError).sanitizedForSerialization()
+        
+        DatabaseManager.shared.persistentContainer.performBackgroundTask { context in
+            var app = app
+            if let managedApp = app as? NSManagedObject, let tempApp = context.object(with: managedApp.objectID) as? AppProtocol
+            {
+                app = tempApp
+            }
+            
+            do
+            {
+                _ = LoggedError(error: sanitizedError, app: app, operation: operation, context: context)
+                try context.save()
+            }
+            catch let saveError
+            {
+                print("[ALTLog] Failed to log error \(sanitizedError.domain) code \(sanitizedError.code) for \(app.bundleIdentifier):", saveError)
+            }
+        }
+    }
+    
     func run(_ operations: [Foundation.Operation], context: OperationContext?, requiresSerialQueue: Bool = false)
     {
         // Find "Install AltStore" operation if it already exists in `context`
@@ -2242,58 +2144,6 @@ internal extension AppManager
         {
         case .install, .update: self.installationProgress[bundleID] = progress
         case .refresh, .activate, .deactivate, .backup, .restore: self.refreshProgress[bundleID] = progress
-        }
-    }
-    
-    func scheduleExpirationWarningLocalNotification(for app: InstalledApp)
-    {
-        let notificationDate = app.expirationDate.addingTimeInterval(-1 * 60 * 60 * 24) // 24 hours before expiration.
-        
-        let timeIntervalUntilNotification = notificationDate.timeIntervalSinceNow
-        guard timeIntervalUntilNotification > 0 else {
-            // Crashes if we pass negative value to UNTimeIntervalNotificationTrigger initializer.
-            return
-        }
-        
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: timeIntervalUntilNotification, repeats: false)
-        
-        let content = UNMutableNotificationContent()
-        content.title = NSLocalizedString("AltStore Expiring Soon", comment: "")
-        content.body = NSLocalizedString("AltStore will expire in 24 hours. Open the app and refresh it to prevent it from expiring.", comment: "")
-        content.sound = .default
-        
-        let request = UNNotificationRequest(identifier: AppManager.expirationWarningNotificationID, content: content, trigger: trigger)
-        UNUserNotificationCenter.current().add(request)
-    }
-    
-    func log(_ error: Error, operation: LoggedError.Operation, app: AppProtocol)
-    {
-        switch error
-        {
-        case is CancellationError: return // Don't log CancellationErrors
-        case let nsError as NSError where nsError.domain == CancellationError()._domain: return
-        default: break
-        }
-        
-        // Sanitize NSError on same thread before performing background task.
-        let sanitizedError = (error as NSError).sanitizedForSerialization()
-        
-        DatabaseManager.shared.persistentContainer.performBackgroundTask { context in
-            var app = app
-            if let managedApp = app as? NSManagedObject, let tempApp = context.object(with: managedApp.objectID) as? AppProtocol
-            {
-                app = tempApp
-            }
-            
-            do
-            {
-                _ = LoggedError(error: sanitizedError, app: app, operation: operation, context: context)
-                try context.save()
-            }
-            catch let saveError
-            {
-                print("[ALTLog] Failed to log error \(sanitizedError.domain) code \(sanitizedError.code) for \(app.bundleIdentifier):", saveError)
-            }
         }
     }
 }

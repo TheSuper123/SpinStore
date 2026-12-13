@@ -43,22 +43,22 @@ public struct MergeError: ALTLocalizedError
         switch self.code
         {
         case .noVersions:
-            var appName = NSLocalizedString("At least one app", bundle: Bundle(for: PatreonAPI.self), comment: "")
+            var appName = NSLocalizedString("At least one app", comment: "")
             if let name = self.appName, let bundleID = self.appBundleID
             {
                 appName = name + " (\(bundleID))"
             }
             
-            return String(format: NSLocalizedString("%@ does not have any app versions.", bundle: Bundle(for: PatreonAPI.self), comment: ""), appName)
+            return String(format: NSLocalizedString("%@ does not have any app versions.", comment: ""), appName)
             
         case .incorrectVersionOrder:
-            var appName = NSLocalizedString("one or more apps", bundle: Bundle(for: PatreonAPI.self), comment: "")
+            var appName = NSLocalizedString("one or more apps", comment: "")
             if let name = self.appName, let bundleID = self.appBundleID
             {
                 appName = name + " (\(bundleID))"
             }
             
-            return String(format: NSLocalizedString("The cached versions for %@ do not match the source.", bundle: Bundle(for: PatreonAPI.self), comment: ""), appName)
+            return String(format: NSLocalizedString("The cached versions for %@ do not match the source.", comment: ""), appName)
             
         case .incorrectPermissions:
             var appName = NSLocalizedString("one or more apps", comment: "")
@@ -67,14 +67,14 @@ public struct MergeError: ALTLocalizedError
                 appName = name + " (\(bundleID))"
             }
             
-            return String(format: NSLocalizedString("The cached permissions for %@ do not match the source.", bundle: Bundle(for: PatreonAPI.self), comment: ""), appName)
+            return String(format: NSLocalizedString("The cached permissions for %@ do not match the source.", comment: ""), appName)
         }
     }
     
     public var recoverySuggestion: String? {
         switch self.code
         {
-        case .incorrectVersionOrder: return NSLocalizedString("Please try again later.", bundle: Bundle(for: PatreonAPI.self), comment: "")
+        case .incorrectVersionOrder: return NSLocalizedString("Please try again later.", comment: "")
         default: return nil
         }
     }
@@ -193,9 +193,6 @@ open class MergePolicy: RSTRelationshipPreservingMergePolicy
         
         var featuredAppIDsBySourceID = [String: [String]]()
         
-        var federatedItemsSnapshotsByID = [String: NSDictionary]()
-        var sortedAccountIDsByFederatedItemID = [String: NSOrderedSet]()
-        
         for conflict in conflicts
         {
             switch conflict.databaseObject
@@ -306,21 +303,6 @@ open class MergePolicy: RSTRelationshipPreservingMergePolicy
                     // Pledge ID does NOT exist in context, so delete existing databasePledge.
                     databasePledge.managedObjectContext?.delete(databasePledge)
                 }
-                
-            case let databaseItem as FederatedItem:
-                let snapshot = conflict.snapshots.object(forKey: databaseItem)
-                
-                let filteredSnapshot = NSMutableDictionary()
-                for (key, value) in snapshot ?? [:]
-                {
-                    guard !(value is NSManagedObject) else { continue }
-                    filteredSnapshot[key] = value
-                }
-                
-                federatedItemsSnapshotsByID[databaseItem.identifier] = filteredSnapshot
-                
-                let accountIDs = databaseItem._likes.compactMap { ($0 as? Like)?.accountID }
-                sortedAccountIDsByFederatedItemID[databaseItem.identifier] = NSOrderedSet(array: accountIDs)
                 
             default: break
             }
@@ -433,51 +415,6 @@ open class MergePolicy: RSTRelationshipPreservingMergePolicy
                 // Update featuredApps post-merging to make sure relationships are correct,
                 // even if the ordering is correct.
                 databaseObject.setFeaturedApps(featuredApps)
-                
-            case let databaseObject as FederatedItem:
-                guard let snapshot = federatedItemsSnapshotsByID[databaseObject.identifier] else { break }
-                
-                // Reset values to previous database values.
-                for (key, value) in snapshot
-                {
-                    guard let key = key as? String else { continue }
-                    
-                    if key == #keyPath(FederatedItem._likes)
-                    {
-                        // Convert from NSSet to NSOrderedSet, which will be resorted below.
-                        let values = value as! Set<AnyHashable>
-                        databaseObject.setValue(NSOrderedSet(set: values), forKey: key)
-                    }
-                    else
-                    {
-                        databaseObject.setValue(value, forKey: key)
-                    }
-                }
-                
-                // Likes
-                if let sortedAccountIDs = sortedAccountIDsByFederatedItemID[databaseObject.identifier],
-                   let sortedAccountIDsArray = sortedAccountIDs.array as? [String],
-                   case let databaseSortedAccountIDs = databaseObject._likes.compactMap({ ($0 as? Like)?.accountID }),
-                   databaseSortedAccountIDs != sortedAccountIDsArray
-                {
-                    // Likes order is incorrect, so attempt to fix by re-sorting.
-                    let fixedSortedLikes = databaseObject.likes.sorted { (likeA, likeB) in
-                        let indexA = sortedAccountIDs.index(of: likeA.accountID)
-                        let indexB = sortedAccountIDs.index(of: likeB.accountID)
-                        return indexA < indexB
-                    }
-                    
-                    let accountIDs = fixedSortedLikes.compactMap { $0.accountID }
-                    if sortedAccountIDsArray == accountIDs
-                    {
-                        databaseObject.setLikes(fixedSortedLikes)
-                    }
-                    else
-                    {
-                        // Likes are still not in correct order, but not worth throwing error so ignore.
-                        Logger.main.error("Failed to re-sort likes into correct order. Expected: \(sortedAccountIDsArray.description, privacy: .public)")
-                    }
-                }
                 
             default: break
             }

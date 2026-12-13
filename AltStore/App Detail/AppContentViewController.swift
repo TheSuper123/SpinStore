@@ -68,22 +68,14 @@ class AppContentViewController: UITableViewController
             self.versionDescriptionTextView.text = version.localizedDescription
             self.versionLabel.text = String(format: NSLocalizedString("Version %@", comment: ""), version.localizedVersion)
             self.versionDateLabel.text = Date().relativeDateString(since: version.date)
-            
-            if let size = version.size
-            {
-                self.sizeLabel.text = self.byteCountFormatter.string(fromByteCount: size)
-            }
-            else
-            {
-                self.sizeLabel.isHidden = true
-            }
+            self.sizeLabel.text = self.byteCountFormatter.string(fromByteCount: version.size)
         }
         else
         {
             self.versionDescriptionTextView.text = nil
             self.versionLabel.text = nil
             self.versionDateLabel.text = nil
-            self.sizeLabel.isHidden = true
+            self.sizeLabel.text = self.byteCountFormatter.string(fromByteCount: 0)
         }
         
         self.descriptionTextView.maximumNumberOfLines = 5
@@ -91,12 +83,6 @@ class AppContentViewController: UITableViewController
         
         self.versionDescriptionTextView.maximumNumberOfLines = 3
         self.versionDescriptionTextView.moreButton.addTarget(self, action: #selector(AppContentViewController.toggleCollapsingSection(_:)), for: .primaryActionTriggered)
-        
-        if #available(iOS 26, *)
-        {
-            // Fixes visual bug (hard scroll edge) on iOS 26
-            self.tableView.topEdgeEffect.isHidden = true
-        }
     }
     
     override func viewDidLayoutSubviews()

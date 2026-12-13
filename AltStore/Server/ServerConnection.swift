@@ -37,7 +37,7 @@ class ServerConnection
                 data = try JSONEncoder().encode(payload)
             }
             
-            func process<Value>(_ result: Result<Value, ALTServerError>) -> Bool
+            func process<T>(_ result: Result<T, ALTServerError>) -> Bool
             {
                 switch result
                 {

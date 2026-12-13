@@ -13,7 +13,6 @@ import AltStoreCore
 import Roxas
 
 import Nuke
-import NukeExtensions
 
 class BrowseViewController: UICollectionViewController, PeekPopPreviewing
 {
@@ -42,7 +41,6 @@ class BrowseViewController: UICollectionViewController, PeekPopPreviewing
     private var preferredAppSorting: AppSorting = UserDefaults.shared.preferredAppSorting
     
     private var cancellables = Set<AnyCancellable>()
-    private var updateFediverseInteractionsResult: Result<Void, Error>?
     
     private var titleStackView: UIStackView!
     private var titleSourceIconView: AppIconImageView!
@@ -165,13 +163,6 @@ class BrowseViewController: UICollectionViewController, PeekPopPreviewing
         self.update()
     }
     
-    override func viewIsAppearing(_ animated: Bool)
-    {
-        super.viewIsAppearing(animated)
-        
-        self.updateFediverseInteractionsIfNeeded()
-    }
-    
     override func viewDidDisappear(_ animated: Bool) 
     {
         super.viewDidDisappear(animated)
@@ -260,7 +251,7 @@ private extension BrowseViewController
             cell.layoutMargins.right = self.view.layoutMargins.right
             
             let showSourceIcon = (self.source == nil) // Hide source icon if redundant
-            cell.configure(for: app, sharingViewController: self, showSourceIcon: showSourceIcon)
+            cell.configure(for: app, showSourceIcon: showSourceIcon)
             
             cell.bannerView.iconImageView.image = nil
             cell.bannerView.iconImageView.isIndicatingActivity = true
@@ -297,10 +288,6 @@ private extension BrowseViewController
                 let app = dataSource.item(at: indexPath)
                 Logger.main.debug("Failed to load app icon from \(app.iconURL, privacy: .public). \(error.localizedDescription, privacy: .public)")
             }
-            else
-            {
-                cell.bannerView.iconImageView.backgroundColor = .clear
-            }
         }
         
         return dataSource
@@ -319,23 +306,16 @@ private extension BrowseViewController
     
     func updateSources()
     {
-        Task<Void, Never> {
-            await FederationManager.shared.resetCache()
+        AppManager.shared.updateAllSources { result in
+            self.collectionView.refreshControl?.endRefreshing()
             
-            AppManager.shared.updateAllSources { result in
-                self.updateFediverseInteractionsResult = nil
-                self.updateFediverseInteractionsIfNeeded()
-                
-                self.collectionView.refreshControl?.endRefreshing()
-                
-                guard case .failure(let error) = result else { return }
-                
-                if self.dataSource.itemCount > 0
-                {
-                    let toastView = ToastView(error: error)
-                    toastView.addTarget(nil, action: #selector(TabBarController.presentSources), for: .touchUpInside)
-                    toastView.show(in: self)
-                }
+            guard case .failure(let error) = result else { return }
+            
+            if self.dataSource.itemCount > 0
+            {
+                let toastView = ToastView(error: error)
+                toastView.addTarget(nil, action: #selector(TabBarController.presentSources), for: .touchUpInside)
+                toastView.show(in: self)
             }
         }
     }
@@ -397,7 +377,7 @@ private extension BrowseViewController
             
             if let iconURL = source.effectiveIconURL
             {
-                NukeExtensions.loadImage(with: iconURL, into: self.titleSourceIconView) { result in
+                Nuke.loadImage(with: iconURL, into: self.titleSourceIconView) { result in
                     switch result
                     {
                     case .failure(let error): Logger.main.error("Failed to fetch source icon at \(iconURL, privacy: .public). \(error.localizedDescription, privacy: .public)")
@@ -546,46 +526,6 @@ private extension BrowseViewController
         
         self.navigationItem.rightBarButtonItems = [sortButton]
     }
-    
-    func updateFediverseInteractionsIfNeeded()
-    {
-        guard self.updateFediverseInteractionsResult == nil else { return }
-        
-        let startTime = CFAbsoluteTimeGetCurrent()
-        
-        Task<Void, Never>(priority: .utility) { @MainActor in
-            do
-            {
-                let storeApps = self.dataSource.fetchedResultsController.fetchedObjects ?? []
-                let federatedItems = storeApps.compactMap(\.federatedItem)
-                
-                if let storeApp = storeApps.first
-                {
-                    let context: NSManagedObjectContext
-                    if let parentContext = storeApp.managedObjectContext, storeApp.objectID.isTemporaryID
-                    {
-                        // Use child context since this a temporary context.
-                        context = DatabaseManager.shared.persistentContainer.newBackgroundContext(withParent: parentContext)
-                    }
-                    else
-                    {
-                        context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
-                    }
-                    
-                    try await FederationManager.shared.updateInteractions(for: federatedItems, in: context)
-                }
-                
-                Logger.main.info("Fetched \(federatedItems.count) app statuses in \(CFAbsoluteTimeGetCurrent() - startTime) seconds")
-                
-                self.updateFediverseInteractionsResult = .success(())
-            }
-            catch
-            {
-                Logger.main.error("Failed to fetch Fediverse interactions for BrowseViewController. \(error.localizedDescription, privacy: .public)")
-                self.updateFediverseInteractionsResult = .failure(error)
-            }
-        }
-    }
 }
 
 private extension BrowseViewController
@@ -616,48 +556,52 @@ private extension BrowseViewController
         }
         
         Task<Void, Never>(priority: .userInitiated) { @MainActor in
-            
-            let task: Task<AsyncManaged<InstalledApp>, Error>
             if let installedApp = app.installedApp, installedApp.isUpdateAvailable
             {
-                let (updateTask, _) = await AppManager.shared.updateAsync(installedApp, presentingViewController: self)
-                task = updateTask
+                AppManager.shared.update(installedApp, presentingViewController: self, completionHandler: finish(_:))
             }
             else
             {
-                let (installTask, _) = await AppManager.shared.installAsync(app, presentingViewController: self)
-                task = installTask
+                await AppManager.shared.installAsync(app, presentingViewController: self, completionHandler: finish(_:))
             }
             
             UIView.performWithoutAnimation {
                 self.collectionView.reloadItems(at: [indexPath])
             }
-            
-            do
-            {
-                _ = try await task.value
-                
-                print("Installed app:", app.bundleIdentifier)
-            }
-            catch OperationError.cancelled {}
-            catch
-            {
-                let toastView = ToastView(error: error)
-                toastView.opensErrorLog = true
-                toastView.show(in: self)
-            }
-            
-            UIView.performWithoutAnimation {
-                if let indexPath = self.dataSource.fetchedResultsController.indexPath(forObject: app)
+        }
+        
+        @MainActor
+        func finish(_ result: Result<InstalledApp, Error>)
+        {
+            DispatchQueue.main.async {
+                switch result
                 {
-                    self.collectionView.reloadItems(at: [indexPath])
+                case .failure(OperationError.cancelled): break // Ignore
+                case .failure(let error):
+                    let toastView = ToastView(error: error)
+                    toastView.opensErrorLog = true
+                    toastView.show(in: self)
+                    
+                case .success: print("Installed app:", app.bundleIdentifier)
                 }
-                else
-                {
-                    self.collectionView.reloadSections(IndexSet(integer: indexPath.section))
+                
+                UIView.performWithoutAnimation {
+                    if let indexPath = self.dataSource.fetchedResultsController.indexPath(forObject: app)
+                    {
+                        self.collectionView.reloadItems(at: [indexPath])
+                    }
+                    else
+                    {
+                        self.collectionView.reloadSections(IndexSet(integer: indexPath.section))
+                    }
                 }
             }
         }
+    }
+    
+    func open(_ installedApp: InstalledApp)
+    {
+        UIApplication.shared.open(installedApp.openAppURL)
     }
 }
 

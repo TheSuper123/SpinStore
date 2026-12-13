@@ -18,10 +18,10 @@ import Roxas
 
 import Nuke
 
+private let maximumCollapsedUpdatesCount = 2
+
 extension MyAppsViewController
 {
-    static let maximumCollapsedUpdatesCount = 2
-    
     private enum Section: Int, CaseIterable
     {
         case noUpdates
@@ -61,7 +61,6 @@ class MyAppsViewController: UICollectionViewController, PeekPopPreviewing
     
     // Cache
     private var cachedUpdateSizes = [String: CGSize]()
-    private var updateFediverseInteractionsResult: Result<Void, Error>?
     
     required init?(coder aDecoder: NSCoder)
     {
@@ -113,13 +112,6 @@ class MyAppsViewController: UICollectionViewController, PeekPopPreviewing
         (self as PeekPopPreviewing).registerForPreviewing(with: self, sourceView: self.collectionView)
         
         NotificationCenter.default.addObserver(self, selector: #selector(MyAppsViewController.didChangeAppIcon(_:)), name: UIApplication.didChangeAppIconNotification, object: nil)
-        
-        #if MARKETPLACE
-        
-        // Hide sideloading button for AltStore PAL.
-        self.navigationItem.leftBarButtonItem = nil
-        
-        #endif
     }
     
     override func viewIsAppearing(_ animated: Bool)
@@ -131,11 +123,7 @@ class MyAppsViewController: UICollectionViewController, PeekPopPreviewing
         
         self.update()
         
-        #if !MARKETPLACE
         self.fetchAppIDs()
-        #endif
-        
-        self.updateFediverseInteractionsIfNeeded()
     }
     
     override func viewDidAppear(_ animated: Bool)
@@ -227,7 +215,7 @@ private extension MyAppsViewController
         fetchRequest.returnsObjectsAsFaults = false
         
         let dataSource = RSTFetchedResultsCollectionViewPrefetchingDataSource<InstalledApp, UIImage>(fetchRequest: fetchRequest, managedObjectContext: DatabaseManager.shared.viewContext)
-        dataSource.liveFetchLimit = Self.maximumCollapsedUpdatesCount
+        dataSource.liveFetchLimit = maximumCollapsedUpdatesCount
         dataSource.cellIdentifierHandler = { _ in "UpdateCell" }
         dataSource.cellConfigurationHandler = { [weak self] (cell, installedApp, indexPath) in
             guard let self = self else { return }
@@ -240,23 +228,13 @@ private extension MyAppsViewController
             cell.tintColor = app.tintColor ?? .altPrimary
             cell.versionDescriptionTextView.text = latestSupportedVersion.localizedDescription
             
-            if let description = latestSupportedVersion.localizedDescription?.trimmingCharacters(in: .whitespacesAndNewlines),
-                !description.isEmpty
-            {
-                cell.versionDescriptionTextView.superview?.isHidden = false
-            }
-            else
-            {
-                cell.versionDescriptionTextView.superview?.isHidden = true
-            }
-            
             cell.bannerView.iconImageView.image = nil
             cell.bannerView.iconImageView.isIndicatingActivity = true
             
             cell.bannerView.button.isIndicatingActivity = false
-            cell.bannerView.configure(for: app, action: .update(installedApp))
+            cell.bannerView.configure(for: app, action: .update)
             cell.bannerView.subtitleLabel.text = String(format: NSLocalizedString("Version %@", comment: ""), latestSupportedVersion.localizedVersion)
-            
+
             let appName: String
             
             if app.isBeta
@@ -285,19 +263,6 @@ private extension MyAppsViewController
             
             cell.versionDescriptionTextView.moreButton.addTarget(self, action: #selector(MyAppsViewController.toggleUpdateCellMode(_:)), for: .primaryActionTriggered)
             
-            if let federatedItem = latestSupportedVersion.federatedItem
-            {
-                cell.fediverseInteractionsView.isHidden = false
-                cell.fediverseInteractionsView.tintColor = app.tintColor ?? .altPrimary
-                cell.fediverseInteractionsView.shareHandler = { [weak self] _ in self }
-                cell.fediverseInteractionsView.presentingViewController = self
-                cell.fediverseInteractionsView.configure(with: federatedItem)
-            }
-            else
-            {
-                cell.fediverseInteractionsView.isHidden = true
-            }
-            
             cell.setNeedsLayout()
             
             // Below lines are necessary to avoid "more" button layout issues.
@@ -324,13 +289,9 @@ private extension MyAppsViewController
             cell.bannerView.iconImageView.isIndicatingActivity = false
             cell.bannerView.iconImageView.image = image
             
-            if let error
+            if let error = error
             {
-                Logger.main.error("Failed to load update app icon: \(error.localizedDescription, privacy: .public)")
-            }
-            else
-            {
-                cell.bannerView.iconImageView.backgroundColor = .clear
+                print("Error loading image:", error)
             }
         }
         
@@ -340,16 +301,11 @@ private extension MyAppsViewController
     func makeActiveAppsDataSource() -> RSTFetchedResultsCollectionViewPrefetchingDataSource<InstalledApp, UIImage>
     {
         let fetchRequest = InstalledApp.activeAppsFetchRequest()
-        fetchRequest.returnsObjectsAsFaults = false
         fetchRequest.relationshipKeyPathsForPrefetching = [#keyPath(InstalledApp.storeApp)]
-        
-        #if MARKETPLACE
-        fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \InstalledApp.name, ascending: true)]
-        #else
         fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \InstalledApp.expirationDate, ascending: true),
                                         NSSortDescriptor(keyPath: \InstalledApp.refreshedDate, ascending: false),
                                         NSSortDescriptor(keyPath: \InstalledApp.name, ascending: true)]
-        #endif
+        fetchRequest.returnsObjectsAsFaults = false
         
         let dataSource = RSTFetchedResultsCollectionViewPrefetchingDataSource<InstalledApp, UIImage>(fetchRequest: fetchRequest, managedObjectContext: DatabaseManager.shared.viewContext)
         dataSource.cellIdentifierHandler = { _ in "AppCell" }
@@ -378,30 +334,6 @@ private extension MyAppsViewController
                 cell.deactivateBadge?.transform = CGAffineTransform.identity.scaledBy(x: 0.33, y: 0.33)
             }
             
-            #if MARKETPLACE
-            
-            cell.bannerView.configure(for: installedApp, action: .open(installedApp))
-            
-            cell.bannerView.button.removeTarget(self, action: nil, for: .primaryActionTriggered)
-            cell.bannerView.button.addTarget(self, action: #selector(MyAppsViewController.openApp(_:)), for: .primaryActionTriggered)
-            
-            if installedApp.bundleIdentifier == StoreApp.altstoreAppID
-            {
-                // Hide Open button + label for AltStore.
-                cell.bannerView.button.isHidden = true
-                cell.bannerView.buttonLabel.isHidden = true
-            }
-            else
-            {
-                // Always show Open button for other apps.
-                cell.bannerView.button.isHidden = false
-                
-                // Use existing hidden state from configure().
-                // cell.bannerView.buttonLabel.isHidden = false
-            }
-                        
-            #else
-            
             let currentDate = Date()
             
             let numberOfDays = installedApp.expirationDate.numberOfCalendarDays(since: currentDate)
@@ -419,6 +351,8 @@ private extension MyAppsViewController
             cell.bannerView.button.isIndicatingActivity = false
             cell.bannerView.configure(for: installedApp, action: .custom(numberOfDaysText.uppercased()))
             
+            cell.bannerView.iconImageView.isIndicatingActivity = true
+            
             cell.bannerView.buttonLabel.isHidden = false
             cell.bannerView.buttonLabel.text = NSLocalizedString("Expires in", comment: "")
             
@@ -426,19 +360,6 @@ private extension MyAppsViewController
             cell.bannerView.button.addTarget(self, action: #selector(MyAppsViewController.refreshApp(_:)), for: .primaryActionTriggered)
             
             cell.bannerView.button.accessibilityLabel = String(format: NSLocalizedString("Refresh %@", comment: ""), installedApp.name)
-            cell.bannerView.accessibilityLabel? += ". " + String(format: NSLocalizedString("Expires in %@", comment: ""), numberOfDaysText)
-            
-            switch numberOfDays
-            {
-            case 2...3: cell.bannerView.button.tintColor = .refreshOrange
-            case 4...5: cell.bannerView.button.tintColor = .refreshYellow
-            case 6...: cell.bannerView.button.tintColor = .refreshGreen
-            default: cell.bannerView.button.tintColor = .refreshRed
-            }
-            
-            #endif
-            
-            cell.bannerView.iconImageView.isIndicatingActivity = true
             
             if let storeApp = installedApp.storeApp, storeApp.isPledgeRequired, !storeApp.isPledged
             {
@@ -451,8 +372,18 @@ private extension MyAppsViewController
                 cell.bannerView.button.alpha = 1.0
             }
             
+            cell.bannerView.accessibilityLabel? += ". " + String(format: NSLocalizedString("Expires in %@", comment: ""), numberOfDaysText)
+            
             // Make sure refresh button is correct size.
             cell.layoutIfNeeded()
+            
+            switch numberOfDays
+            {
+            case 2...3: cell.bannerView.button.tintColor = .refreshOrange
+            case 4...5: cell.bannerView.button.tintColor = .refreshYellow
+            case 6...: cell.bannerView.button.tintColor = .refreshGreen
+            default: cell.bannerView.button.tintColor = .refreshRed
+            }
             
             if let progress = AppManager.shared.refreshProgress(for: installedApp), progress.fractionCompleted < 1.0
             {
@@ -480,15 +411,6 @@ private extension MyAppsViewController
             let cell = cell as! InstalledAppCollectionViewCell
             cell.bannerView.iconImageView.image = image
             cell.bannerView.iconImageView.isIndicatingActivity = false
-            
-            if let error
-            {
-                Logger.main.error("Failed to load active app icon: \(error.localizedDescription, privacy: .public)")
-            }
-            else
-            {
-                cell.bannerView.iconImageView.backgroundColor = .clear
-            }
         }
         
         return dataSource
@@ -573,15 +495,6 @@ private extension MyAppsViewController
             let cell = cell as! InstalledAppCollectionViewCell
             cell.bannerView.iconImageView.image = image
             cell.bannerView.iconImageView.isIndicatingActivity = false
-            
-            if let error
-            {
-                Logger.main.error("Failed to load inactive app icon: \(error.localizedDescription, privacy: .public)")
-            }
-            else
-            {
-                cell.bannerView.iconImageView.backgroundColor = .clear
-            }
         }
         
         return dataSource
@@ -593,7 +506,17 @@ private extension MyAppsViewController
     func update()
     {
         self.updateUnsupportedUpdates()
-        self.updateBadgeCount()
+        
+        if self.updatesDataSource.itemCount > 0
+        {
+            self.navigationController?.tabBarItem.badgeValue = String(describing: self.updatesDataSource.itemCount)
+            UIApplication.shared.applicationIconBadgeNumber = Int(self.updatesDataSource.itemCount)
+        }
+        else
+        {
+            self.navigationController?.tabBarItem.badgeValue = nil
+            UIApplication.shared.applicationIconBadgeNumber = 0
+        }
         
         // Reloading collection view when not visible can mess with cell margins.
         guard self.isViewLoaded && self.view.window != nil else { return }
@@ -613,34 +536,6 @@ private extension MyAppsViewController
             // Might not work if already reloading collection view,
             // but hopefully iOS 14 users won't notice...
             self.collectionView.reloadSections(IndexSet([Section.noUpdates.rawValue]))
-        }
-    }
-    
-    func updateBadgeCount()
-    {
-        let fetchRequest: NSFetchRequest<InstalledApp> = InstalledApp.supportedUpdatesFetchRequest()
-        
-        do
-        {
-            let badgeCount = try DatabaseManager.shared.viewContext.count(for: fetchRequest)
-            
-            if badgeCount > 0
-            {
-                self.navigationController?.tabBarItem.badgeValue = String(describing: badgeCount)
-            }
-            else
-            {
-                self.navigationController?.tabBarItem.badgeValue = nil
-            }
-            
-            UNUserNotificationCenter.current().setBadgeCount(badgeCount) { error in
-                guard let error else { return }
-                Logger.main.error("Failed to update app icon badge count. \(error.localizedDescription, privacy: .public)")
-            }
-        }
-        catch
-        {
-            Logger.main.error("Failed to update app icon badge count. \(error.localizedDescription, privacy: .public)")
         }
     }
     
@@ -734,32 +629,6 @@ private extension MyAppsViewController
             self.collectionView.reloadSections([Section.activeApps.rawValue, Section.inactiveApps.rawValue])
         }
     }
-    
-    func updateFediverseInteractionsIfNeeded()
-    {
-        guard self.updateFediverseInteractionsResult == nil else { return }
-        
-        let startTime = CFAbsoluteTimeGetCurrent()
-        
-        Task<Void, Never>(priority: .utility) { @MainActor in
-            do
-            {
-                let storeApps = (self.updatesDataSource.fetchedResultsController.fetchedObjects ?? []).compactMap { $0.storeApp }
-                let federatedItems = storeApps.compactMap(\.federatedItem)
-                
-                try await FederationManager.shared.updateInteractions(for: federatedItems)
-                
-                Logger.main.info("Fetched \(federatedItems.count) app update statuses in \(CFAbsoluteTimeGetCurrent() - startTime) seconds")
-                
-                self.updateFediverseInteractionsResult = .success(())
-            }
-            catch
-            {
-                Logger.main.error("Failed to fetch Fediverse interactions for app updates. \(error.localizedDescription, privacy: .public)")
-                self.updateFediverseInteractionsResult = .failure(error)
-            }
-        }
-    }
 }
 
 private extension MyAppsViewController
@@ -775,7 +644,7 @@ private extension MyAppsViewController
             UIView.animate(withDuration: 0.3, animations: {
                 if self.isUpdateSectionCollapsed
                 {
-                    self.updatesDataSource.liveFetchLimit = Self.maximumCollapsedUpdatesCount
+                    self.updatesDataSource.liveFetchLimit = maximumCollapsedUpdatesCount
                     self.expandedAppUpdates.removeAll()
                     
                     for case let cell as UpdateCollectionViewCell in visibleCells
@@ -889,44 +758,30 @@ private extension MyAppsViewController
             return
         }
         
-        Task<Void, Never> { @MainActor in
-            do
-            {
-                let (task, _) = await AppManager.shared.updateAsync(installedApp, presentingViewController: self)
+        _ = AppManager.shared.update(installedApp, presentingViewController: self) { (result) in
+            DispatchQueue.main.async {
+                switch result
+                {
+                case .failure(OperationError.cancelled):
+                    self.collectionView.reloadItems(at: [indexPath])
+                    
+                case .failure(let error):
+                    let toastView = ToastView(error: error)
+                    toastView.opensErrorLog = true
+                    toastView.show(in: self)
+                    
+                    self.collectionView.reloadItems(at: [indexPath])
+                    
+                case .success:
+                    print("Updated app:", installedApp.bundleIdentifier)
+                    // No need to reload, since the the update cell is gone now.
+                }
                 
-                self.collectionView.reloadItems(at: [indexPath])
-                
-                // Wait for task to complete.
-                _ = try await task.value
-                
-                print("Updated app:", installedApp.bundleIdentifier)
-                
-                // No need to reload, since the the update cell is gone now.
-                // self.collectionView.reloadItems(at: [indexPath])
-            }
-            catch OperationError.cancelled
-            {
-                self.collectionView.reloadItems(at: [indexPath])
-            }
-            catch
-            {
-                let toastView = ToastView(error: error)
-                toastView.opensErrorLog = true
-                toastView.show(in: self)
-                
-                self.collectionView.reloadItems(at: [indexPath])
+                self.update()
             }
         }
         
-    }
-    
-    @IBAction func openApp(_ sender: UIButton)
-    {
-        let point = self.collectionView.convert(sender.center, from: sender.superview)
-        guard let indexPath = self.collectionView.indexPathForItem(at: point) else { return }
-        
-        let installedApp = self.dataSource.item(at: indexPath)
-        self.open(installedApp)
+        self.collectionView.reloadItems(at: [indexPath])
     }
     
     @IBAction func sideloadApp(_ sender: UIBarButtonItem)
@@ -1075,7 +930,7 @@ private extension MyAppsViewController
                 
                 guard let application = context.application else { throw OperationError.invalidParameters }
                 
-                let group = AppManager.shared.installNonMarketplaceApp(application, presentingViewController: self) { (result) in
+                let group = AppManager.shared.install(application, presentingViewController: self) { (result) in
                     switch result
                     {
                     case .success(let installedApp): context.installedApp = installedApp
@@ -1280,6 +1135,16 @@ private extension MyAppsViewController
 
 private extension MyAppsViewController
 {
+    func open(_ installedApp: InstalledApp)
+    {
+        UIApplication.shared.open(installedApp.openAppURL) { success in
+            guard !success else { return }
+            
+            let toastView = ToastView(error: OperationError.openAppFailed(name: installedApp.name))
+            toastView.show(in: self)
+        }
+    }
+    
     func refresh(_ installedApp: InstalledApp)
     {
         let previousProgress = AppManager.shared.refreshProgress(for: installedApp)
@@ -1445,30 +1310,6 @@ private extension MyAppsViewController
                 }
             }
         }))
-        
-        var indexPath: IndexPath?
-        
-        if installedApp.isActive
-        {
-            if let localIndexPath = self.activeAppsDataSource.fetchedResultsController.indexPath(forObject: installedApp)
-            {
-                indexPath = IndexPath(item: localIndexPath.item, section: Section.activeApps.rawValue)
-            }
-        }
-        else
-        {
-            if let localIndexPath = self.inactiveAppsDataSource.fetchedResultsController.indexPath(forObject: installedApp)
-            {
-                indexPath = IndexPath(item: localIndexPath.item, section: Section.inactiveApps.rawValue)
-            }
-        }
-        
-        if let indexPath
-        {
-            let attributes = self.collectionView.layoutAttributesForItem(at: indexPath)
-            alertController.popoverPresentationController?.sourceView = self.collectionView
-            alertController.popoverPresentationController?.sourceRect = attributes?.frame ?? .zero
-        }
         
         self.present(alertController, animated: true, completion: nil)
     }
@@ -1694,9 +1535,6 @@ private extension MyAppsViewController
                         try await context.performAsync {
                             try context.save()
                         }
-                        
-                        // Also update installed apps as fallback.
-                        await AppMarketplace.shared.update()
                     }
                     catch let error as AppManager.FetchSourcesError
                     {
@@ -1712,7 +1550,7 @@ private extension MyAppsViewController
                     guard let sourceID = mergeError.sourceID else { throw mergeError }
                     
                     let sanitizedError = (mergeError as NSError).sanitizedForSerialization()
-                    await DatabaseManager.shared.persistentContainer.performBackgroundTask { context in
+                    DatabaseManager.shared.persistentContainer.performBackgroundTask { context in
                         do
                         {
                             guard let source = Source.first(satisfying: NSPredicate(format: "%K == %@", #keyPath(Source.identifier), sourceID), in: context) else { return }
@@ -1735,11 +1573,6 @@ private extension MyAppsViewController
                 toastView.addTarget(nil, action: #selector(TabBarController.presentSources), for: .touchUpInside)
                 toastView.show(in: self)
             }
-            
-            await FederationManager.shared.resetCache()
-            
-            self.updateFediverseInteractionsResult = nil
-            self.updateFediverseInteractionsIfNeeded()
             
             self.isCheckingForUpdates = false
             
@@ -1817,7 +1650,7 @@ extension MyAppsViewController
                     headerView.button.titleLabel?.transform = CGAffineTransform.identity.rotated(by: .pi)
                 }
                 
-                headerView.isHidden = (self.updatesDataSource.fetchedResultsController.fetchedObjects?.count ?? 0 <= Self.maximumCollapsedUpdatesCount)
+                headerView.isHidden = (self.updatesDataSource.fetchedResultsController.fetchedObjects?.count ?? 0 <= maximumCollapsedUpdatesCount)
                 
                 headerView.button.layoutIfNeeded()
             }
@@ -1840,12 +1673,6 @@ extension MyAppsViewController
                     headerView.textLabel.text = NSLocalizedString("Active", comment: "")
                 }
                 
-                #if MARKETPLACE
-                
-                headerView.button.isHidden = true
-                
-                #else
-                
                 headerView.button.isIndicatingActivity = false
                 headerView.button.activityIndicatorView.color = .altPrimary
                 headerView.button.setTitle(NSLocalizedString("Refresh All", comment: ""), for: .normal)
@@ -1864,8 +1691,6 @@ extension MyAppsViewController
                     headerView.button.isIndicatingActivity = false
                     headerView.button.accessibilityLabel = nil
                 }
-                
-                #endif
             }
             
             return headerView
@@ -1981,20 +1806,6 @@ extension MyAppsViewController
         let removeIconAction = UIAction(title: NSLocalizedString("Remove Custom Icon", comment: ""), image: UIImage(systemName: "trash"), attributes: [.destructive]) { (action) in
             self.changeIcon(for: installedApp, to: nil)
         }
-        
-        #if MARKETPLACE
-        
-        if installedApp.bundleIdentifier == StoreApp.altstoreAppID
-        {
-            actions = []
-        }
-        else
-        {
-            // Require users to manually remove apps until AppLibrary bugs are fixed.
-            actions = [removeAction]
-        }
-        
-        #else
         
         var changeIconActions = [chooseIconAction]
         if installedApp.hasAlternateIcon
@@ -2136,8 +1947,6 @@ extension MyAppsViewController
             }
         }
         
-        #endif
-        
         let menu = UIMenu(title: title ?? "", children: actions)
         return menu
     }
@@ -2220,7 +2029,7 @@ extension MyAppsViewController: UICollectionViewDelegateFlowLayout
         {
         case .noUpdates: return .zero
         case .updates:
-            let height: CGFloat = (self.updatesDataSource.fetchedResultsController.fetchedObjects?.count ?? 0 > Self.maximumCollapsedUpdatesCount) ? 26 : 0
+            let height: CGFloat = (self.updatesDataSource.fetchedResultsController.fetchedObjects?.count ?? 0 > maximumCollapsedUpdatesCount) ? 26 : 0
             return CGSize(width: collectionView.bounds.width, height: height)
             
         case .activeApps: return CGSize(width: collectionView.bounds.width, height: 29)

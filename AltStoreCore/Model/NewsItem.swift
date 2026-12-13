@@ -10,7 +10,7 @@ import UIKit
 import CoreData
 
 @objc(NewsItem)
-public class NewsItem: NSManagedObject, Decodable, Fetchable, Federatable
+public class NewsItem: NSManagedObject, Decodable, Fetchable
 {
     /* Properties */
     @NSManaged public var identifier: String
@@ -18,7 +18,7 @@ public class NewsItem: NSManagedObject, Decodable, Fetchable, Federatable
     
     @NSManaged public var title: String
     @NSManaged public var caption: String
-    @NSManaged public var tintColor: UIColor?
+    @NSManaged public var tintColor: UIColor
     @NSManaged public var sortIndex: Int32
     @NSManaged public var isSilent: Bool
     
@@ -27,12 +27,10 @@ public class NewsItem: NSManagedObject, Decodable, Fetchable, Federatable
     
     @NSManaged public var appID: String?
     @NSManaged public var sourceIdentifier: String?
-    @NSManaged public var federatedID: String?
     
     /* Relationships */
     @NSManaged public var storeApp: StoreApp?
     @NSManaged public var source: Source?
-    @NSManaged public var federatedItem: FederatedItem?
     
     private enum CodingKeys: String, CodingKey
     {
@@ -45,10 +43,6 @@ public class NewsItem: NSManagedObject, Decodable, Fetchable, Federatable
         case externalURL = "url"
         case appID
         case notify
-        
-        // Localized
-        case localizedTitles
-        case localizedCaptions
     }
     
     private override init(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?)
@@ -66,23 +60,8 @@ public class NewsItem: NSManagedObject, Decodable, Fetchable, Federatable
         self.identifier = try container.decode(String.self, forKey: .identifier)
         self.date = try container.decode(Date.self, forKey: .date)
         
-        if let localizedTitle = try container.decodeLocalizedValue(String.self, forKey: .localizedTitles)
-        {
-            self.title = localizedTitle
-        }
-        else
-        {
-            self.title = try container.decode(String.self, forKey: .title)
-        }
-        
-        if let localizedCaption = try container.decodeLocalizedValue(String.self, forKey: .localizedCaptions)
-        {
-            self.caption = localizedCaption
-        }
-        else
-        {
-            self.caption = try container.decode(String.self, forKey: .caption)
-        }
+        self.title = try container.decode(String.self, forKey: .title)
+        self.caption = try container.decode(String.self, forKey: .caption)
         
         if let tintColorHex = try container.decodeIfPresent(String.self, forKey: .tintColor)
         {
@@ -110,15 +89,6 @@ public extension NewsItem
         
         let globallyUniqueID = self.identifier + "|" + sourceIdentifier
         return globallyUniqueID
-    }
-    
-    var effectiveTintColor: UIColor {
-        return self.tintColor ?? self.storeApp?.tintColor ?? self.source?.effectiveTintColor ?? .altPrimary
-    }
-    
-    var shareURL: URL? {
-        // We don't have a landing page for news items, so just return federatedItem's URL instead.
-        return self.federatedItem?.url
     }
 }
 

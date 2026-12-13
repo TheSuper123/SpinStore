@@ -14,7 +14,6 @@ import AltStoreCore
 import Roxas
 
 import Nuke
-import NukeExtensions
 
 private class AppBannerFooterView: UICollectionReusableView
 {
@@ -57,7 +56,6 @@ class NewsViewController: UICollectionViewController, PeekPopPreviewing
     // Cache
     private var cachedCellSizes = [String: CGSize]()
     private var cancellables = Set<AnyCancellable>()
-    private var updateFediverseInteractionsResult: Result<Void, Error>?
     
     init?(source: Source?, coder: NSCoder)
     {
@@ -78,7 +76,6 @@ class NewsViewController: UICollectionViewController, PeekPopPreviewing
     private func initialize()
     {
         NotificationCenter.default.addObserver(self, selector: #selector(NewsViewController.importApp(_:)), name: AppDelegate.importAppDeepLinkNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(NewsViewController.didFetchSource(_:)), name: AppManager.didFetchSourceNotification, object: nil)
     }
     
     override func viewDidLoad()
@@ -149,19 +146,6 @@ class NewsViewController: UICollectionViewController, PeekPopPreviewing
             self.collectionView.contentInset.bottom = 20
         }
     }
-    
-    override func viewIsAppearing(_ animated: Bool)
-    {
-        super.viewIsAppearing(animated)
-        
-        self.updateFediverseInteractionsIfNeeded()
-    }
-    
-    deinit
-    {
-        NotificationCenter.default.removeObserver(self, name: AppDelegate.importAppDeepLinkNotification, object: nil)
-        NotificationCenter.default.removeObserver(self, name: AppManager.didFetchSourceNotification, object: nil)
-    }
 }
 
 private extension NewsViewController
@@ -170,8 +154,8 @@ private extension NewsViewController
     {
         AppManager.shared.$updateSourcesResult
             .receive(on: RunLoop.main) // Delay to next run loop so we receive _current_ value (not previous value).
-            .sink { [weak self] result in
-                self?.update()
+            .sink { result in
+                self.update()
             }
             .store(in: &self.cancellables)
     }
@@ -193,7 +177,9 @@ private extension NewsViewController
             cell.contentView.layoutMargins.left = self.view.layoutMargins.left
             cell.contentView.layoutMargins.right = self.view.layoutMargins.right
             
-            cell.configure(with: newsItem)
+            cell.titleLabel.text = newsItem.title
+            cell.captionLabel.text = newsItem.caption
+            cell.contentBackgroundView.backgroundColor = newsItem.tintColor
             
             cell.imageView.image = nil
             
@@ -208,30 +194,16 @@ private extension NewsViewController
                 cell.imageView.isHidden = true
             }
             
-            if let federatedItem = newsItem.federatedItem
-            {
-                cell.fediverseInteractionsView.isHidden = false
-                cell.fediverseInteractionsView.tintColor = newsItem.effectiveTintColor
-                cell.fediverseInteractionsView.shareHandler = { [weak self] _ in self }
-                cell.fediverseInteractionsView.presentingViewController = self
-                cell.fediverseInteractionsView.configure(with: federatedItem, isOpaque: true)
-            }
-            else
-            {
-                cell.fediverseInteractionsView.isHidden = true
-            }
-            
-            let stackView = cell.titleLabel.superview!
-            stackView.isAccessibilityElement = true
-            stackView.accessibilityLabel = (cell.titleLabel.text ?? "") + ". " + (cell.captionLabel.text ?? "")
+            cell.isAccessibilityElement = true
+            cell.accessibilityLabel = (cell.titleLabel.text ?? "") + ". " + (cell.captionLabel.text ?? "")
             
             if newsItem.storeApp != nil || newsItem.externalURL != nil
             {
-                stackView.accessibilityTraits.insert(.button)
+                cell.accessibilityTraits.insert(.button)
             }
             else
             {
-                stackView.accessibilityTraits.remove(.button)
+                cell.accessibilityTraits.remove(.button)
             }
         }
         dataSource.prefetchHandler = { (newsItem, indexPath, completionHandler) in
@@ -267,23 +239,16 @@ private extension NewsViewController
     
     @objc func updateSources()
     {
-        Task<Void, Never> {
-            await FederationManager.shared.resetCache()
+        AppManager.shared.updateAllSources() { result in
+            self.collectionView.refreshControl?.endRefreshing()
             
-            AppManager.shared.updateAllSources() { result in
-                self.updateFediverseInteractionsResult = nil
-                self.updateFediverseInteractionsIfNeeded()
-                
-                self.collectionView.refreshControl?.endRefreshing()
-                
-                guard case .failure(let error) = result else { return }
-                
-                if self.dataSource.itemCount > 0
-                {
-                    let toastView = ToastView(error: error)
-                    toastView.addTarget(nil, action: #selector(TabBarController.presentSources), for: .touchUpInside)
-                    toastView.show(in: self)
-                }
+            guard case .failure(let error) = result else { return }
+            
+            if self.dataSource.itemCount > 0
+            {
+                let toastView = ToastView(error: error)
+                toastView.addTarget(nil, action: #selector(TabBarController.presentSources), for: .touchUpInside)
+                toastView.show(in: self)
             }
         }
     }
@@ -319,56 +284,10 @@ private extension NewsViewController
             self.placeholderView.activityIndicatorView.stopAnimating()
         }
     }
-    
-    func updateFediverseInteractionsIfNeeded()
-    {
-        guard self.updateFediverseInteractionsResult == nil else { return }
-        
-        let startTime = CFAbsoluteTimeGetCurrent()
-        
-        Task<Void, Never>(priority: .utility) { @MainActor in
-            do
-            {
-                let newsItems = self.dataSource.fetchedResultsController.fetchedObjects ?? []
-                let federatedItems = newsItems.compactMap(\.federatedItem)
-                
-                if let newsItem = newsItems.first
-                {
-                    let context: NSManagedObjectContext
-                    if let parentContext = newsItem.managedObjectContext, newsItem.objectID.isTemporaryID
-                    {
-                        // Use child context since this a temporary context.
-                        context = DatabaseManager.shared.persistentContainer.newBackgroundContext(withParent: parentContext)
-                    }
-                    else
-                    {
-                        context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
-                    }
-                    
-                    try await FederationManager.shared.updateInteractions(for: federatedItems, in: context)
-                }
-                
-                Logger.main.info("Fetched \(federatedItems.count) NewsItem statuses in \(CFAbsoluteTimeGetCurrent() - startTime) seconds")
-                
-                self.updateFediverseInteractionsResult = .success(())
-            }
-            catch
-            {
-                Logger.main.error("Failed to fetch Fediverse interactions for News tab. \(error.localizedDescription, privacy: .public)")
-                self.updateFediverseInteractionsResult = .failure(error)
-            }
-        }
-    }
 }
 
 private extension NewsViewController
 {
-    @objc func didFetchSource(_ notification: Notification)
-    {
-        // Reset cache in case source has started federating.
-        self.cachedCellSizes.removeAll()
-    }
-    
     @objc func handleTapGesture(_ gestureRecognizer: UITapGestureRecognizer)
     {
         guard let footerView = gestureRecognizer.view as? UICollectionReusableView else { return }
@@ -419,40 +338,45 @@ private extension NewsViewController
         }
         
         Task<Void, Never>(priority: .userInitiated) { @MainActor in
-            
-            let task: Task<AsyncManaged<InstalledApp>, Error>
             if let installedApp = storeApp.installedApp, installedApp.isUpdateAvailable
             {
-                let (updateTask, _) = await AppManager.shared.updateAsync(installedApp, presentingViewController: self)
-                task = updateTask
+                AppManager.shared.update(installedApp, presentingViewController: self, completionHandler: finish(_:))
             }
             else
             {
-                let (installTask, _) = await AppManager.shared.installAsync(storeApp, presentingViewController: self)
-                task = installTask
-            }
-            
-            UIView.performWithoutAnimation {
-                self.collectionView.reloadSections(IndexSet(integer: indexPath.section))
-            }
-            
-            do
-            {
-                _ = try await task.value
-                print("Installed app:", storeApp.bundleIdentifier)
-            }
-            catch OperationError.cancelled {} // Ignore
-            catch
-            {
-                let toastView = ToastView(error: error)
-                toastView.opensErrorLog = true
-                toastView.show(in: self)
+                await AppManager.shared.installAsync(storeApp, presentingViewController: self, completionHandler: finish(_:))
             }
             
             UIView.performWithoutAnimation {
                 self.collectionView.reloadSections(IndexSet(integer: indexPath.section))
             }
         }
+        
+        @MainActor
+        func finish(_ result: Result<InstalledApp, Error>)
+        {
+            DispatchQueue.main.async {
+                switch result
+                {
+                case .failure(OperationError.cancelled): break // Ignore
+                case .failure(let error):
+                    let toastView = ToastView(error: error)
+                    toastView.opensErrorLog = true
+                    toastView.show(in: self)
+                    
+                case .success: print("Installed app:", storeApp.bundleIdentifier)
+                }
+                
+                UIView.performWithoutAnimation {
+                    self.collectionView.reloadSections(IndexSet(integer: indexPath.section))
+                }
+            }
+        }
+    }
+    
+    func open(_ installedApp: InstalledApp)
+    {
+        UIApplication.shared.open(installedApp.openAppURL)
     }
 }
 
@@ -473,7 +397,7 @@ extension NewsViewController
         if let externalURL = newsItem.externalURL
         {
             let safariViewController = SFSafariViewController(url: externalURL)
-            safariViewController.preferredControlTintColor = newsItem.effectiveTintColor
+            safariViewController.preferredControlTintColor = newsItem.tintColor
             self.present(safariViewController, animated: true, completion: nil)
         }
         else if let storeApp = newsItem.storeApp
@@ -500,14 +424,8 @@ extension NewsViewController
         footerView.bannerView.button.addTarget(self, action: #selector(NewsViewController.performAppAction(_:)), for: .primaryActionTriggered)
         footerView.tapGestureRecognizer.addTarget(self, action: #selector(NewsViewController.handleTapGesture(_:)))
         
-        NukeExtensions.loadImage(with: storeApp.iconURL, into: footerView.bannerView.iconImageView) { result in
+        Nuke.loadImage(with: storeApp.iconURL, into: footerView.bannerView.iconImageView) { result in
             footerView.bannerView.iconImageView.isIndicatingActivity = false
-            
-            switch result
-            {
-            case .success: footerView.bannerView.iconImageView.backgroundColor = .clear
-            case .failure: break
-            }
         }
         
         return footerView
@@ -580,7 +498,7 @@ extension NewsViewController: UIViewControllerPreviewingDelegate
             if let externalURL = newsItem.externalURL
             {
                 let safariViewController = SFSafariViewController(url: externalURL)
-                safariViewController.preferredControlTintColor = newsItem.effectiveTintColor
+                safariViewController.preferredControlTintColor = newsItem.tintColor
                 return safariViewController
             }
             else if let storeApp = newsItem.storeApp

@@ -70,7 +70,7 @@ private struct OTAUpdate
     var archivePath: String
 }
 
-class PatchAppOperation: ResultOperation<Void>, @unchecked Sendable
+class PatchAppOperation: ResultOperation<Void>
 {
     let context: PatchAppContext
     
@@ -175,7 +175,7 @@ private extension PatchAppOperation
     func downloadArchive(from update: OTAUpdate) -> AnyPublisher<URL, Error>
     {
         Just(()).tryMap {
-            #if targetEnvironment(simulator) || MARKETPLACE
+            #if targetEnvironment(simulator)
             throw PatchAppError.unsupportedOperatingSystemVersion(ProcessInfo.processInfo.operatingSystemVersion)
             #else
             

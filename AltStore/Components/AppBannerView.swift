@@ -7,13 +7,11 @@
 //
 
 import UIKit
-import MarketplaceKit
 
 import AltStoreCore
 import Roxas
 
 import Nuke
-import NukeExtensions
 
 extension AppBannerView
 {
@@ -25,24 +23,12 @@ extension AppBannerView
         case source
     }
     
-    enum AppAction: Equatable
+    enum AppAction
     {
-        case install(StoreApp)
-        case open(AppProtocol)
-        case update(InstalledApp)
+        case install
+        case open
+        case update
         case custom(String)
-        
-        static func ==(lhs: AppAction, rhs: AppAction) -> Bool
-        {
-            return switch (lhs, rhs)
-            {
-            case (.install(let appA), .install(let appB)): appA.bundleIdentifier == appB.bundleIdentifier //TODO: Use marketplaceID as well
-            case (.open(let appA), .open(let appB)): appA.bundleIdentifier == appB.bundleIdentifier
-            case (.update(let appA), .update(let appB)): appA.bundleIdentifier == appB.bundleIdentifier
-            case (.custom(let titleA), .custom(let titleB)): titleA == titleB
-            case (.install, _), (.open, _), (.update, _), (.custom, _): false
-            }
-        }
     }
 }
 
@@ -92,7 +78,6 @@ class AppBannerView: RSTNibView
     @IBOutlet private var accessibilityView: UIView!
     
     @IBOutlet private var iconImageViewHeightConstraint: NSLayoutConstraint!
-    @IBOutlet private var pillButtonHeightConstraint: NSLayoutConstraint!
     
     override init(frame: CGRect)
     {
@@ -113,7 +98,7 @@ class AppBannerView: RSTNibView
         self.accessibilityView.accessibilityTraits.formUnion(.button)
         
         self.isAccessibilityElement = false
-        self.accessibilityElements = [self.button, self.accessibilityView].compactMap { $0 }
+        self.accessibilityElements = [self.accessibilityView, self.button].compactMap { $0 }
         
         self.betaBadgeView.isHidden = true
         
@@ -149,7 +134,6 @@ extension AppBannerView
             var name: String
             var developerName: String? = nil
             var isBeta: Bool = false
-            var tintColor: UIColor? = nil
             
             init(app: AppProtocol)
             {
@@ -163,8 +147,6 @@ extension AppBannerView
                     self.name = String(format: NSLocalizedString("%@ beta", comment: ""), app.name)
                     self.isBeta = true
                 }
-                
-                self.tintColor = storeApp.tintColor
             }
         }
         
@@ -173,9 +155,6 @@ extension AppBannerView
         let values = AppValues(app: app)
         self.titleLabel.text = app.name // Don't use values.name since that already includes "beta".
         self.betaBadgeView.isHidden = !values.isBeta
-        
-        self.iconImageView.backgroundColor = values.tintColor
-        self.iconImageView.activityIndicatorView.color = .white
 
         if let developerName = values.developerName
         {
@@ -218,7 +197,7 @@ extension AppBannerView
             
             if let iconURL = source.effectiveIconURL
             {
-                if let image = ImagePipeline.shared.cache[iconURL]
+                if let image = ImageCache.shared[iconURL]
                 {
                     self.sourceIconImageView.backgroundColor = .white
                     self.sourceIconImageView.image = image.image
@@ -227,7 +206,7 @@ extension AppBannerView
                 {
                     self.sourceIconImageView.image = nil
                     
-                    NukeExtensions.loadImage(with: iconURL, into: self.sourceIconImageView) { result in
+                    Nuke.loadImage(with: iconURL, into: self.sourceIconImageView) { result in
                         switch result
                         {
                         case .failure(let error): Logger.main.error("Failed to fetch source icon from \(iconURL, privacy: .public). \(error.localizedDescription, privacy: .public)")
@@ -256,23 +235,23 @@ extension AppBannerView
                 
                 if installedApp.isUpdateAvailable
                 {
-                    buttonAction = .update(installedApp)
+                    buttonAction = .update
                 }
                 else
                 {
-                    buttonAction = .open(installedApp)
+                    buttonAction = .open
                 }
             }
             else
             {
                 // App is not installed
-                buttonAction = .install(storeApp)
+                buttonAction = .install
             }
         }
         else
         {
             // App is not from a source, fall back to .open
-            buttonAction = .open(app)
+            buttonAction = .open
         }
         
         UIView.performWithoutAnimation {
@@ -315,19 +294,7 @@ extension AppBannerView
                     }
                     else if let amount = storeApp.pledgeAmount, let currencyCode = storeApp.pledgeCurrency, !storeApp.prefersCustomPledge, #available(iOS 15, *)
                     {
-                        let countryCode: String
-                        if currencyCode.uppercased() == "USD" && AppMarketplace.shared.catalogRegion?.uppercased() == "BR"
-                        {
-                            // Append "US" before price for Brazilian users to clarify this isn't Brazilian real ($).
-                            countryCode = "US"
-                        }
-                        else
-                        {
-                            // Hide country code for other regions (for now)
-                            countryCode = ""
-                        }
-                        
-                        let price = countryCode + amount.formatted(.currency(code: currencyCode).presentation(.narrow).precision(.fractionLength(0...2)))
+                        let price = amount.formatted(.currency(code: currencyCode).presentation(.narrow).precision(.fractionLength(0...2)))
                         
                         let buttonTitle = String(format: NSLocalizedString("%@/mo", comment: ""), price)
                         self.button.setTitle(buttonTitle, for: .normal)
@@ -336,17 +303,7 @@ extension AppBannerView
                     }
                     else
                     {
-                        let buttonTitle: String
-                        
-                        if let amount = storeApp.pledgeAmount, amount == 0.0
-                        {
-                            buttonTitle = NSLocalizedString("Free", comment: "")
-                        }
-                        else
-                        {
-                            buttonTitle = NSLocalizedString("Pledge", comment: "")
-                        }
-                        
+                        let buttonTitle = NSLocalizedString("Pledge", comment: "")
                         self.button.setTitle(buttonTitle.uppercased(), for: .normal)
                         self.button.accessibilityLabel = buttonTitle
                         self.button.accessibilityValue = buttonTitle
@@ -376,8 +333,7 @@ extension AppBannerView
             self.layoutIfNeeded()
         }
         
-        // BUG: Sometimes progress may _start_ at 1.0 and never go down, so we can't use "< 1.0" in this `if` statement.
-        if let progress = AppManager.shared.installationProgress(for: app)//, progress.fractionCompleted < 1.0
+        if let progress = AppManager.shared.installationProgress(for: app), progress.fractionCompleted < 1.0
         {
             self.button.progress = progress
         }
@@ -385,8 +341,6 @@ extension AppBannerView
         {
             self.button.progress = nil
         }
-        
-        self.pillButtonHeightConstraint.constant = PillButton.minimumSize.height
     }
     
     func configure(for source: Source)
@@ -415,8 +369,6 @@ extension AppBannerView
         
         let accessibilityLabel = source.name + "\n" + subtitle
         self.accessibilityLabel = accessibilityLabel
-        
-        self.pillButtonHeightConstraint.constant = 36
     }
 }
 

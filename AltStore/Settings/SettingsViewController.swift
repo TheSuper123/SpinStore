@@ -26,17 +26,8 @@ extension SettingsViewController
         case instructions
         case techyThings
         case credits
-        case support
         case macDirtyCow
         case debug
-    }
-    
-    fileprivate enum AccountRow: Int, CaseIterable
-    {
-        case name
-        case email
-        case username
-        case type
     }
     
     fileprivate enum AppRefreshRow: Int, CaseIterable
@@ -59,28 +50,17 @@ extension SettingsViewController
         case clearCache
     }
     
-    fileprivate enum SupportRow: Int, CaseIterable
-    {
-        case contactUs
-        case privacyPolicy
-    }
-    
     fileprivate enum DebugRow: Int, CaseIterable
     {
         case sendFeedback
         case refreshAttempts
         case responseCaching
-        case manageInstalledApps
     }
 }
 
 class SettingsViewController: UITableViewController
 {
-    #if MARKETPLACE
-    private var activeAccount: SocialWebAccount?
-    #else
     private var activeTeam: Team?
-    #endif
     
     private var prototypeHeaderFooterView: SettingsHeaderFooterView!
     
@@ -88,18 +68,15 @@ class SettingsViewController: UITableViewController
     private weak var debugGestureTimer: Timer?
     
     @IBOutlet private var accountNameLabel: UILabel!
-    @IBOutlet private var accountUsernameLabel: UILabel!
     @IBOutlet private var accountEmailLabel: UILabel!
     @IBOutlet private var accountTypeLabel: UILabel!
     
     @IBOutlet private var backgroundRefreshSwitch: UISwitch!
     @IBOutlet private var enforceThreeAppLimitSwitch: UISwitch!
     @IBOutlet private var disableResponseCachingSwitch: UISwitch!
-    @IBOutlet private var manageInstalledAppsSwitch: UISwitch!
     
     @IBOutlet private var mastodonButton: UIButton!
     @IBOutlet private var threadsButton: UIButton!
-    @IBOutlet private var blueskyButton: UIButton!
     @IBOutlet private var twitterButton: UIButton!
     @IBOutlet private var githubButton: UIButton!
     
@@ -132,11 +109,7 @@ class SettingsViewController: UITableViewController
         debugModeGestureRecognizer.numberOfTouchesRequired = 3
         self.tableView.addGestureRecognizer(debugModeGestureRecognizer)
         
-        if let version = Bundle.main.object(forInfoDictionaryKey: "ALTVersion") as? String
-        {
-            self.versionLabel.text = NSLocalizedString(String(format: "Version %@", version), comment: "AltStore Version")
-        }
-        else if let installedApp = InstalledApp.fetchAltStore(in: DatabaseManager.shared.viewContext)
+        if let installedApp = InstalledApp.fetchAltStore(in: DatabaseManager.shared.viewContext)
         {
             #if BETA
             // Only show build version for BETA builds.
@@ -171,15 +144,12 @@ class SettingsViewController: UITableViewController
             {
                 appearance.stackedLayoutAppearance.normal.badgeBackgroundColor = .altPrimary
                 self.navigationController?.tabBarItem.scrollEdgeAppearance = appearance
-                
-                // As of iOS 18.0 we also need to manually reset the tab bar's scrollEdgeAppearance to apply changes.
-                self.tabBarController?.tabBar.scrollEdgeAppearance = nil
             }
             
             // We can only configure the contentMode for a button's background image from Interface Builder.
             // This works, but it means buttons don't visually highlight because there's no foreground image.
             // As a workaround, we manually set the foreground image + contentMode here.
-            for button in [self.mastodonButton!, self.threadsButton!, self.blueskyButton!, self.twitterButton!, self.githubButton!]
+            for button in [self.mastodonButton!, self.threadsButton!, self.twitterButton!, self.githubButton!]
             {
                 // Get the assigned image from Interface Builder.
                 let image = button.configuration?.background.image
@@ -188,24 +158,6 @@ class SettingsViewController: UITableViewController
                 button.setImage(image, for: .normal)
                 button.imageView?.contentMode = .scaleAspectFit
             }
-        }
-        
-        if #available(iOS 26, *)
-        {
-            // Removes styling created by NavigationBar
-            self.navigationController?.navigationBar.scrollEdgeAppearance = UINavigationBarAppearance()
-            self.navigationController?.navigationBar.standardAppearance = UINavigationBarAppearance()
-            
-            let textAttributes = [NSAttributedString.Key.foregroundColor: UIColor.white]
-            
-            let appearance = UINavigationBarAppearance()
-            appearance.configureWithDefaultBackground()
-            appearance.shadowColor = nil
-            appearance.titleTextAttributes = textAttributes
-            appearance.largeTitleTextAttributes = textAttributes
-            
-            self.navigationItem.standardAppearance = appearance
-            self.navigationItem.scrollEdgeAppearance = appearance
         }
     }
     
@@ -221,23 +173,6 @@ private extension SettingsViewController
 {
     func update()
     {
-        #if MARKETPLACE
-        
-        if let account = DatabaseManager.shared.socialWebAccount()
-        {
-            self.accountNameLabel.text = account.name
-            self.accountUsernameLabel.text = account.displayUsername
-            self.accountTypeLabel.text = account.type.localizedName
-            
-            self.activeAccount = account
-        }
-        else
-        {
-            self.activeAccount = nil
-        }
-        
-        #else
-        
         if let team = DatabaseManager.shared.activeTeam()
         {
             self.accountNameLabel.text = team.name
@@ -251,12 +186,9 @@ private extension SettingsViewController
             self.activeTeam = nil
         }
         
-        #endif
-        
         self.backgroundRefreshSwitch.isOn = UserDefaults.standard.isBackgroundRefreshEnabled
         self.enforceThreeAppLimitSwitch.isOn = !UserDefaults.standard.ignoreActiveAppsLimit
         self.disableResponseCachingSwitch.isOn = UserDefaults.standard.responseCachingDisabled
-        self.manageInstalledAppsSwitch.isOn = UserDefaults.shared.shouldManageInstalledApps
         
         if self.isViewLoaded
         {
@@ -277,19 +209,11 @@ private extension SettingsViewController
         case .signIn:
             if isHeader
             {
-                #if MARKETPLACE
-                settingsHeaderFooterView.primaryLabel.text = NSLocalizedString("SOCIAL WEB (BETA)", comment: "")
-                #else
                 settingsHeaderFooterView.primaryLabel.text = NSLocalizedString("ACCOUNT", comment: "")
-                #endif
             }
             else
             {
-                #if MARKETPLACE
-                settingsHeaderFooterView.secondaryLabel.text = NSLocalizedString("Sign in with your social web account to like apps, updates, and news items in AltStore.", comment: "")
-                #else
                 settingsHeaderFooterView.secondaryLabel.text = NSLocalizedString("Sign in with your Apple ID to download apps from AltStore.", comment: "")
-                #endif
             }
             
         case .patreon:
@@ -303,11 +227,7 @@ private extension SettingsViewController
             }
             
         case .account:
-            #if MARKETPLACE
-            settingsHeaderFooterView.primaryLabel.text = NSLocalizedString("SOCIAL WEB ACCOUNT (BETA)", comment: "")
-            #else
             settingsHeaderFooterView.primaryLabel.text = NSLocalizedString("ACCOUNT", comment: "")
-            #endif
             
             settingsHeaderFooterView.button.setTitle(NSLocalizedString("SIGN OUT", comment: ""), for: .normal)
             settingsHeaderFooterView.button.addTarget(self, action: #selector(SettingsViewController.signOut(_:)), for: .primaryActionTriggered)
@@ -350,9 +270,6 @@ private extension SettingsViewController
         case .credits:
             settingsHeaderFooterView.primaryLabel.text = NSLocalizedString("CREDITS", comment: "")
             
-        case .support:
-            settingsHeaderFooterView.primaryLabel.text = NSLocalizedString("SUPPORT", comment: "")
-            
         case .macDirtyCow:
             if isHeader
             {
@@ -382,16 +299,6 @@ private extension SettingsViewController
     
     func isSectionHidden(_ section: Section) -> Bool
     {
-        #if MARKETPLACE
-        
-        switch section
-        {
-        case .appRefresh, .instructions, .macDirtyCow: return true
-        default: return false
-        }
-        
-        #else
-        
         switch section
         {
         case .macDirtyCow:
@@ -400,8 +307,6 @@ private extension SettingsViewController
             
         default: return false
         }
-        
-        #endif
     }
 }
 
@@ -409,27 +314,6 @@ private extension SettingsViewController
 {
     func signIn()
     {
-        #if MARKETPLACE
-        
-        Task<Void, Never> {
-            do
-            {
-                try await FederationManager.shared.authenticate(presentingViewController: self)
-            }
-            catch is CancellationError
-            {
-                // Ignore
-            }
-            catch
-            {
-                await self.presentAlert(title: String(localized: "Unable to Sign In"), message: error.localizedDescription)
-            }
-            
-            self.update()
-        }
-        
-        #else
-        
         AppManager.shared.authenticate(presentingViewController: self) { (result) in
             DispatchQueue.main.async {
                 switch result
@@ -448,55 +332,26 @@ private extension SettingsViewController
                 self.update()
             }
         }
-        
-        #endif
     }
     
     @objc func signOut(_ sender: UIBarButtonItem)
     {
         func signOut()
         {
-            Task<Void, Never> {
-                do
-                {
-                    #if MARKETPLACE
-                    
-                    await FederationManager.shared.signOut()
-                    
-                    #else
-                    
-                    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                        DatabaseManager.shared.signOut { (error) in
-                            if let error
-                            {
-                                continuation.resume(throwing: error)
-                            }
-                            else
-                            {
-                                continuation.resume()
-                            }
-                        }
+            DatabaseManager.shared.signOut { (error) in
+                DispatchQueue.main.async {
+                    if let error = error
+                    {
+                        let toastView = ToastView(error: error)
+                        toastView.show(in: self)
                     }
                     
-                    #endif
+                    self.update()
                 }
-                catch
-                {
-                    let toastView = ToastView(error: error)
-                    toastView.show(in: self)
-                }
-                
-                self.update()
             }
         }
         
-        #if MARKETPLACE
-        let message = NSLocalizedString("You will no longer be able to like apps, updates, and news items once you sign out.", comment: "")
-        #else
-        let message = NSLocalizedString("You will no longer be able to install or refresh apps once you sign out.", comment: "")
-        #endif
-        
-        let alertController = UIAlertController(title: NSLocalizedString("Are you sure you want to sign out?", comment: ""), message: message, preferredStyle: .actionSheet)
+        let alertController = UIAlertController(title: NSLocalizedString("Are you sure you want to sign out?", comment: ""), message: NSLocalizedString("You will no longer be able to install or refresh apps once you sign out.", comment: ""), preferredStyle: .actionSheet)
         alertController.addAction(UIAlertAction(title: NSLocalizedString("Sign Out", comment: ""), style: .destructive) { _ in signOut() })
         alertController.addAction(.cancel)
         self.present(alertController, animated: true, completion: nil)
@@ -520,11 +375,6 @@ private extension SettingsViewController
     @IBAction func toggleDisableResponseCaching(_ sender: UISwitch)
     {
         UserDefaults.standard.responseCachingDisabled = sender.isOn
-    }
-    
-    @IBAction func toggleManageInstalledApps(_ sender: UISwitch)
-    {
-        UserDefaults.shared.shouldManageInstalledApps = sender.isOn
     }
     
     @IBAction func addRefreshAppsShortcut()
@@ -641,12 +491,6 @@ private extension SettingsViewController
         self.openThreads(username: "altstoreio")
     }
     
-    @IBAction func followAltStoreBluesky()
-    {
-        let url = URL(string: "https://bsky.app/profile/altstore.io")!
-        UIApplication.shared.open(url, options: [:])
-    }
-    
     @IBAction func followAltStoreTwitter()
     {
         self.openTwitter(username: "altstoreio")
@@ -703,36 +547,11 @@ extension SettingsViewController
         switch section
         {
         case _ where isSectionHidden(section): return 0
-            
-        #if MARKETPLACE
-        case .signIn: return (self.activeAccount == nil) ? 1 : 0
-        case .account: return (self.activeAccount == nil) ? 0 : 4
-        #else
         case .signIn: return (self.activeTeam == nil) ? 1 : 0
-        case .account: return (self.activeTeam == nil) ? 0 : 4
-        #endif
-            
+        case .account: return (self.activeTeam == nil) ? 0 : 3
         case .appRefresh: return AppRefreshRow.allCases.count
         default: return super.tableView(tableView, numberOfRowsInSection: section.rawValue)
         }
-    }
-    
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell
-    {
-        let cell = super.tableView(tableView, cellForRowAt: indexPath)
-        
-        let section = Section.allCases[indexPath.section]
-        switch section
-        {
-            
-        #if MARKETPLACE
-        case .signIn:  cell.textLabel?.text = String(localized: "Sign in with Social Web Account…")
-        #endif
-            
-        default: break
-        }
-        
-        return cell
     }
     
     override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView?
@@ -741,16 +560,9 @@ extension SettingsViewController
         switch section
         {
         case _ where isSectionHidden(section): return nil
-            
-        #if MARKETPLACE
-        case .signIn where self.activeAccount != nil: return nil
-        case .account where self.activeAccount == nil: return nil
-        #else
         case .signIn where self.activeTeam != nil: return nil
         case .account where self.activeTeam == nil: return nil
-        #endif
-            
-        case .signIn, .account, .patreon, .display, .appRefresh, .techyThings, .credits, .support, .macDirtyCow, .debug:
+        case .signIn, .account, .patreon, .display, .appRefresh, .techyThings, .credits, .macDirtyCow, .debug:
             let headerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: "HeaderFooterView") as! SettingsHeaderFooterView
             self.prepare(headerView, for: section, isHeader: true)
             return headerView
@@ -765,43 +577,14 @@ extension SettingsViewController
         switch section
         {
         case _ where isSectionHidden(section): return nil
-            
-        #if MARKETPLACE
-        case .signIn where self.activeAccount != nil: return nil
-        #else
         case .signIn where self.activeTeam != nil: return nil
-        #endif
-            
         case .signIn, .patreon, .display, .appRefresh, .techyThings, .macDirtyCow:
             let footerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: "HeaderFooterView") as! SettingsHeaderFooterView
             self.prepare(footerView, for: section, isHeader: false)
             return footerView
             
-        case .account, .credits, .support, .debug, .instructions: return nil
+        case .account, .credits, .debug, .instructions: return nil
         }
-    }
-    
-    override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat
-    {
-        let section = Section.allCases[indexPath.section]
-        switch section
-        {
-        case .account:
-            let row = AccountRow.allCases[indexPath.row]
-            switch row
-            {
-            #if MARKETPLACE
-            case .email: return 0.0
-            #else
-            case .username: return 0.0
-            #endif
-            default: break
-            }
-            
-        default: break
-        }
-        
-        return super.tableView(tableView, heightForRowAt: indexPath)
     }
 
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat
@@ -810,16 +593,9 @@ extension SettingsViewController
         switch section
         {
         case _ where isSectionHidden(section): return 1.0
-            
-        #if MARKETPLACE
-        case .signIn where self.activeAccount != nil: return 1.0
-        case .account where self.activeAccount == nil: return 1.0
-        #else
         case .signIn where self.activeTeam != nil: return 1.0
         case .account where self.activeTeam == nil: return 1.0
-        #endif
-            
-        case .signIn, .account, .patreon, .display, .appRefresh, .techyThings, .credits, .support, .macDirtyCow, .debug:
+        case .signIn, .account, .patreon, .display, .appRefresh, .techyThings, .credits, .macDirtyCow, .debug:
             let height = self.preferredHeight(for: self.prototypeHeaderFooterView, in: section, isHeader: true)
             return height
             
@@ -833,20 +609,13 @@ extension SettingsViewController
         switch section
         {
         case _ where isSectionHidden(section): return 1.0
-        
-        #if MARKETPLACE
-        case .signIn where self.activeAccount != nil: return 1.0
-        case .account where self.activeAccount == nil: return 1.0
-        #else
         case .signIn where self.activeTeam != nil: return 1.0
-        case .account where self.activeTeam == nil: return 1.0
-        #endif
-            
+        case .account where self.activeTeam == nil: return 1.0            
         case .signIn, .patreon, .display, .appRefresh, .techyThings, .macDirtyCow:
             let height = self.preferredHeight(for: self.prototypeHeaderFooterView, in: section, isHeader: false)
             return height
             
-        case .account, .credits, .support, .debug, .instructions: return 0.0
+        case .account, .credits, .debug, .instructions: return 0.0
         }
     }
 }
@@ -858,9 +627,7 @@ extension SettingsViewController
         let section = Section.allCases[indexPath.section]
         switch section
         {
-        case .signIn: 
-            self.signIn()
-            
+        case .signIn: self.signIn()
         case .appRefresh:
             let row = AppRefreshRow.allCases[indexPath.row]
             switch row
@@ -892,39 +659,6 @@ extension SettingsViewController
                 self.tableView.deselectRow(at: selectedIndexPath, animated: true)
             }
             
-        case .support:
-            let row = SupportRow.allCases[indexPath.row]
-            switch row
-            {
-            case .contactUs:
-                if MFMailComposeViewController.canSendMail()
-                {
-                    let mailViewController = MFMailComposeViewController()
-                    mailViewController.mailComposeDelegate = self
-                    mailViewController.setToRecipients(["support@altstore.io"])
-                    
-                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                    {
-                        mailViewController.setSubject("AltStore \(version) Feedback")
-                    }
-                    else
-                    {
-                        mailViewController.setSubject("AltStore Feedback")
-                    }
-                    
-                    self.present(mailViewController, animated: true, completion: nil)
-                }
-                else
-                {
-                    let toastView = ToastView(text: NSLocalizedString("Cannot Send Mail", comment: ""), detailText: nil)
-                    toastView.show(in: self)
-                }
-                
-            case .privacyPolicy:
-                let safariURL = URL(string: "https://altstore.io/privacy")!
-                UIApplication.shared.open(safariURL, options: [:])
-            }
-            
         case .debug:
             let row = DebugRow.allCases[indexPath.row]
             switch row
@@ -953,7 +687,7 @@ extension SettingsViewController
                     toastView.show(in: self)
                 }
                 
-            case .refreshAttempts, .responseCaching, .manageInstalledApps: break
+            case .refreshAttempts, .responseCaching: break
             }
             
         case .account, .patreon, .display, .instructions, .macDirtyCow: break

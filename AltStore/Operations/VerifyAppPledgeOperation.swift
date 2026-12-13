@@ -7,11 +7,10 @@
 //
 
 import Combine
-import MarketplaceKit
 
 import AltStoreCore
 
-class VerifyAppPledgeOperation: ResultOperation<Void>, @unchecked Sendable
+class VerifyAppPledgeOperation: ResultOperation<Void>
 {
     @AsyncManaged
     private(set) var storeApp: StoreApp
@@ -77,22 +76,6 @@ class VerifyAppPledgeOperation: ResultOperation<Void>, @unchecked Sendable
                                                                                 message: NSLocalizedString("This app supports custom pledges. Pledge any amount on Patreon to receive access.", comment: ""),
                                                                                 primaryAction: action)
                     }
-                    else if let pledgeAmount = await self.$storeApp.pledgeAmount, pledgeAmount == 0
-                    {                        
-                        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) -> Void in
-                            DispatchQueue.main.async {
-                                let joinPatreonViewController = JoinPatreonViewController(storeApp: self.storeApp)
-                                joinPatreonViewController.completionHandler = { result in
-                                    continuation.resume(with: result)
-                                }
-                                
-                                let navigationController = UINavigationController(rootViewController: joinPatreonViewController)
-                                presentingViewController.present(navigationController, animated: true)
-                            }
-                        }
-                        
-                        checkoutURL = patreonURL
-                    }
                     else if !username.isEmpty, let url = URL(string: "https://www.patreon.com/join/" + username)
                     {
                         // Prefer /join URL over campaign homepage.
@@ -103,28 +86,6 @@ class VerifyAppPledgeOperation: ResultOperation<Void>, @unchecked Sendable
                     {
                         checkoutURL = patreonURL
                     }
-                    
-                    let sourceID = await self.$storeApp.sourceIdentifier
-                    
-                    var token: String?
-                    
-                    #if MARKETPLACE
-                    if sourceID == Source.altStoreIdentifier, #available(iOS 26.2, *)
-                    {
-                        // Limit CTC reporting to just our first party apps
-                        
-                        if let region = await AppLibrary.current.catalogRegion, CommissionManager.regions.contains(region)
-                        {
-                            // User is in a region that requires reporting CTC
-                            token = try await CommissionManager.shared.requestCoreTechnologyToken(for: region)
-                        }
-                        else
-                        {
-                            // User is in region without CTC (e.g. the EU)
-                            token = nil
-                        }
-                    }
-                    #endif
                     
                     // Direct user to Patreon page if they're not already pledged.
                     await self.openPatreonPage(checkoutURL, presentingViewController: presentingViewController)
@@ -151,22 +112,6 @@ class VerifyAppPledgeOperation: ResultOperation<Void>, @unchecked Sendable
                         // Ignore error, but cancel remainder of operation.
                         throw CancellationError()
                     }
-                    
-                    #if MARKETPLACE
-                    if let token, #available(iOS 26.2, *)
-                    {
-                        let accountContext = DatabaseManager.shared.persistentContainer.newBackgroundContext()
-                        let account = await accountContext.perform {
-                            let account = DatabaseManager.shared.patreonAccount(in: accountContext)
-                            return account
-                        }
-                        
-                        if let account
-                        {
-                            try await CommissionManager.shared.link(token: token, with: account)
-                        }
-                    }
-                    #endif
                 }
                 
                 self.finish(.success(()))

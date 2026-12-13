@@ -62,10 +62,8 @@ class FeaturedViewController: UICollectionViewController
     private lazy var categoriesDataSource = self.makeCategoriesDataSource()
     private lazy var featuredAppsDataSource = self.makeFeaturedAppsDataSource()
     
-    internal private(set) var searchController: RSTSearchController!
+    private var searchController: RSTSearchController!
     private var searchBrowseViewController: BrowseViewController!
-    
-    private var updateFediverseInteractionsResult: Result<Void, Error>?
     
     override func viewDidLoad()
     {
@@ -112,13 +110,6 @@ class FeaturedViewController: UICollectionViewController
         self.navigationItem.hidesSearchBarWhenScrolling = true
         
         self.navigationItem.largeTitleDisplayMode = .always
-    }
-    
-    override func viewIsAppearing(_ animated: Bool)
-    {
-        super.viewIsAppearing(animated)
-        
-        self.updateFediverseInteractionsIfNeeded()
     }
     
     override func viewDidAppear(_ animated: Bool) 
@@ -293,11 +284,7 @@ private extension FeaturedViewController
             if let error, let dataSource
             {
                 let app = dataSource.item(at: indexPath)
-                Logger.main.debug("Failed to load app icon from \(app.iconURL, privacy: .public). \(error.localizedDescription, privacy: .public)")
-            }
-            else
-            {
-                cell.bannerView.iconImageView.backgroundColor = .clear
+                Logger.main.debug("Failed to app icon from \(app.iconURL, privacy: .public). \(error.localizedDescription, privacy: .public)")
             }
         }
         
@@ -338,9 +325,6 @@ private extension FeaturedViewController
             let cell = cell as! LargeIconCollectionViewCell
             cell.textLabel.text = category.localizedName
             cell.imageView.image = UIImage(systemName: category.symbolName)
-            cell.isAccessibilityElement = true
-            cell.accessibilityLabel = category.localizedName + " " + String(localized: "category")
-            cell.accessibilityTraits.formUnion(.button)
             
             var background = UIBackgroundConfiguration.clear()
             background.backgroundColor = category.tintColor
@@ -353,7 +337,28 @@ private extension FeaturedViewController
     
     func makeFeaturedAppsDataSource() -> RSTCompositeCollectionViewPrefetchingDataSource<StoreApp, UIImage>
     {
-        let fetchRequest = StoreApp.browseTabFeaturedAppsFetchRequest()
+        let fetchRequest = StoreApp.fetchRequest() as NSFetchRequest<StoreApp>
+        fetchRequest.returnsObjectsAsFaults = false
+        fetchRequest.sortDescriptors = [
+            // Sort by Source first to group into sections.
+            NSSortDescriptor(keyPath: \StoreApp._source?.featuredSortID, ascending: true),
+            
+            // Show uninstalled apps first.
+            // Sorting by StoreApp.installedApp crashes because InstalledApp does not respond to compare:
+            // Instead, sort by StoreApp.installedApp.storeApp.source.sourceIdentifier, which will be either nil OR source ID.
+            NSSortDescriptor(keyPath: \StoreApp.installedApp?.storeApp?.sourceIdentifier, ascending: true),
+            
+            // Show featured apps first.
+            // Sorting by StoreApp.featuringSource crashes because Source does not respond to compare:
+            // Instead, sort by StoreApp.featuringSource.identifier, which will be either nil OR source ID.
+            NSSortDescriptor(keyPath: \StoreApp.featuringSource?.identifier, ascending: false),
+            
+            // Randomize order within sections.
+            NSSortDescriptor(keyPath: \StoreApp.featuredSortID, ascending: true),
+            
+            // Sanity check to ensure stable ordering
+            NSSortDescriptor(keyPath: \StoreApp.bundleIdentifier, ascending: true)
+        ]
         
         let sourceHasRemainingAppsPredicate = NSPredicate(format:
             """
@@ -384,11 +389,9 @@ private extension FeaturedViewController
         // Ensure sources with no remaining apps always come last.
         let dataSource = RSTCompositeCollectionViewPrefetchingDataSource<StoreApp, UIImage>(dataSources: [primaryDataSource, secondaryDataSource])
         dataSource.cellIdentifierHandler = { _ in ReuseID.featuredApp.rawValue }
-        dataSource.cellConfigurationHandler = { [weak self] cell, storeApp, indexPath in
-            guard let self else { return }
-            
+        dataSource.cellConfigurationHandler = { cell, storeApp, indexPath in
             let cell = cell as! AppCardCollectionViewCell
-            cell.configure(for: storeApp, sharingViewController: self)
+            cell.configure(for: storeApp)
             cell.prefersPagingScreenshots = false
             
             cell.bannerView.button.addTarget(self, action: #selector(FeaturedViewController.performAppAction), for: .primaryActionTriggered)
@@ -420,11 +423,7 @@ private extension FeaturedViewController
             if let error = error, let dataSource
             {
                 let app = dataSource.item(at: indexPath)
-                Logger.main.debug("Failed to load app icon from \(app.iconURL, privacy: .public). \(error.localizedDescription, privacy: .public)")
-            }
-            else
-            {
-                cell.bannerView.iconImageView.backgroundColor = .clear
+                Logger.main.debug("Failed to app icon from \(app.iconURL, privacy: .public). \(error.localizedDescription, privacy: .public)")
             }
         }
         
@@ -501,81 +500,52 @@ private extension FeaturedViewController
             return
         }
         
-        Task<Void, Never> { @MainActor in
-            do
-            {
-                let task: Task<AsyncManaged<InstalledApp>, Error>
-                if let installedApp = storeApp.installedApp, installedApp.isUpdateAvailable
+        if let installedApp = storeApp.installedApp, installedApp.isUpdateAvailable
+        {
+            AppManager.shared.update(installedApp, presentingViewController: self, completionHandler: finish(_:))
+        }
+        else
+        {
+            AppManager.shared.install(storeApp, presentingViewController: self, completionHandler: finish(_:))
+        }
+        
+        UIView.performWithoutAnimation {
+            self.collectionView.reloadItems(at: [indexPath])
+        }
+        
+        func finish(_ result: Result<InstalledApp, Error>)
+        {
+            DispatchQueue.main.async {
+                switch result
                 {
-                    let (updateTask, _) = await AppManager.shared.updateAsync(installedApp, presentingViewController: self)
-                    task = updateTask
+                case .failure(OperationError.cancelled): break // Ignore
+                case .failure(let error):
+                    let toastView = ToastView(error: error)
+                    toastView.opensErrorLog = true
+                    toastView.show(in: self)
+                    
+                case .success:
+                    Logger.main.info("Installed app \(storeApp.bundleIdentifier, privacy: .public) from FeaturedViewController.")
                 }
-                else
+                
+                for indexPath in self.collectionView.indexPathsForVisibleItems
                 {
-                    let (installTask, _) = await AppManager.shared.installAsync(storeApp, presentingViewController: self)
-                    task = installTask
-                }
-                
-                UIView.performWithoutAnimation {
-                    self.collectionView.reloadItems(at: [indexPath])
-                }
-                
-                _ = try await task.value
-                
-                Logger.main.info("Installed app \(storeApp.bundleIdentifier, privacy: .public) from FeaturedViewController.")
-            }
-            catch OperationError.cancelled {}
-            catch
-            {
-                let toastView = ToastView(error: error)
-                toastView.opensErrorLog = true
-                toastView.show(in: self)
-            }
-            
-            for indexPath in self.collectionView.indexPathsForVisibleItems
-            {
-                // Only need to reload if it's still visible.
-                
-                let item = self.dataSource.item(at: indexPath)
-                guard item == storeApp else { continue }
-                
-                UIView.performWithoutAnimation {
-                    self.collectionView.reloadItems(at: [indexPath])
+                    // Only need to reload if it's still visible.
+                    
+                    let item = self.dataSource.item(at: indexPath)
+                    guard item == storeApp else { continue }
+                    
+                    UIView.performWithoutAnimation {
+                        self.collectionView.reloadItems(at: [indexPath])
+                    }
                 }
             }
         }
     }
     
-    func updateFediverseInteractionsIfNeeded()
+    func open(_ installedApp: InstalledApp)
     {
-        guard self.updateFediverseInteractionsResult == nil else { return }
-        
-        let startTime = CFAbsoluteTimeGetCurrent()
-        
-        Task<Void, Never>(priority: .utility) { @MainActor in
-            do
-            {
-                let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
-                let federatedItems = try await context.perform {
-                    let fetchRequest = StoreApp.browseTabFeaturedAppsFetchRequest()
-                    
-                    let storeApps = try context.fetch(fetchRequest)
-                    let federatedItems = Set(storeApps.compactMap { $0.federatedItem })
-                    return federatedItems
-                }
-                
-                try await FederationManager.shared.updateInteractions(for: federatedItems)
-                
-                Logger.main.info("Fetched \(federatedItems.count) Featured app statuses in \(CFAbsoluteTimeGetCurrent() - startTime) seconds")
-                
-                self.updateFediverseInteractionsResult = .success(())
-            }
-            catch
-            {
-                Logger.main.error("Failed to fetch Fediverse interactions for Browse tab. \(error.localizedDescription, privacy: .public)")
-                self.updateFediverseInteractionsResult = .failure(error)
-            }
-        }
+        UIApplication.shared.open(installedApp.openAppURL)
     }
 }
 
@@ -676,9 +646,6 @@ extension FeaturedViewController
             buttonView.button.contentEdgeInsets.bottom = 8
             
             buttonView.button.removeAction(identifiedBy: .showAllApps, for: .primaryActionTriggered)
-            
-            // Hide "See All" button if there is only 1 (or no) apps in source.
-            buttonView.button.isHidden = (storeApp.source?.apps.count ?? 0) <= 1
             
             if let source = storeApp.source
             {

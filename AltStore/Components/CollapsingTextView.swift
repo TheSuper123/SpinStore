@@ -172,10 +172,9 @@ private extension CollapsingTextView
             let style = NSMutableParagraphStyle()
             style.lineSpacing = self.lineSpacing
             
-            let container = AttributeContainer([.paragraphStyle: style])
-            
             var attributedText = try AttributedString(self.attributedText, including: \.uiKit)
-            attributedText.mergeAttributes(container, mergePolicy: .keepNew)
+            attributedText[AttributeScopes.UIKitAttributes.ParagraphStyleAttribute.self] = style
+            
             self.attributedText = NSAttributedString(attributedText)
         }
         catch

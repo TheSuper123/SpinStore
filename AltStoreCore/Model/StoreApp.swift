@@ -14,22 +14,6 @@ import AltSign
 
 public extension StoreApp
 {
-    static let altstoreMarketplaceID: UInt64 = 6478868316
-    
-    #if MARKETPLACE
-    
-    #if ALPHA
-    static let altstoreAppID = "io.altstore.AltStore.Alpha"
-    #elseif BETA
-    static let altstoreAppID = "io.altstore.AltStore.Beta"
-    #else
-    static let altstoreAppID = "io.altstore.AltStore"
-    #endif
-    
-    static let publicAltStoreAppID = "io.altstore.AltStore"
-    
-    #else
-    
     #if ALPHA
     static let altstoreAppID = "com.rileytestut.AltStore.Alpha"
     #elseif BETA
@@ -38,13 +22,7 @@ public extension StoreApp
     static let altstoreAppID = "com.rileytestut.AltStore"
     #endif
     
-    #endif
-    
     static let dolphinAppID = "me.oatmealdome.dolphinios-njb"
-    
-    static let deltaAppID = "com.rileytestut.Delta"
-    static let clipAppID = "com.rileytestut.Clip"
-    static let notarizationSucksAppID = "com.rileytestut.Notarization-Sucks"
 }
 
 private struct PatreonParameters: Decodable
@@ -80,7 +58,7 @@ private struct PatreonParameters: Decodable
 }
 
 @objc(StoreApp)
-public class StoreApp: NSManagedObject, Decodable, Fetchable, Federatable, @unchecked Sendable
+public class StoreApp: NSManagedObject, Decodable, Fetchable
 {
     /* Properties */
     @NSManaged public private(set) var name: String
@@ -107,13 +85,7 @@ public class StoreApp: NSManagedObject, Decodable, Fetchable, Federatable, @unch
     @NSManaged public private(set) var isBeta: Bool
     
     // Required for Marketplace apps.
-    @nonobjc public var marketplaceID: UInt64? {
-        guard let rawValue = self._marketplaceID else { return nil }
-        return UInt64(rawValue)
-    }
-    @NSManaged @objc(marketplaceID) public private(set) var _marketplaceID: String? // Ugh, we used String in 2.0rc and now we're stuck with it.
-    
-    @NSManaged public var federatedID: String?
+    @NSManaged public private(set) var marketplaceID: String?
     
     @NSManaged public var isPledged: Bool
     @NSManaged public private(set) var isPledgeRequired: Bool
@@ -175,18 +147,6 @@ public class StoreApp: NSManagedObject, Decodable, Fetchable, Federatable, @unch
     
     @NSManaged public private(set) var loggedErrors: NSSet /* Set<LoggedError> */ // Use NSSet to avoid eagerly fetching values.
     
-    @NSManaged public var federatedItem: FederatedItem?
-    
-    public var availableRegions: Set<String>? {
-        guard let regions, let availableRegions = regions["include"] as? [String] else { return nil }
-        return Set(availableRegions.lazy.map { $0.lowercased() })
-    }
-    public var unavailableRegions: Set<String>? {
-        guard let regions, let unavailableRegions = regions["exclude"] as? [String] else { return nil }
-        return Set(unavailableRegions.lazy.map { $0.lowercased() })
-    }
-    @NSManaged private var regions: NSDictionary?
-    
     /* Non-Core Data Properties */
     
     // Used to set isPledged after fetching source.
@@ -239,11 +199,6 @@ public class StoreApp: NSManagedObject, Decodable, Fetchable, Federatable, @unch
         case versions
         case patreon
         case category
-        case regions = "_regions"
-        
-        // Localized
-        case localizedDescriptions
-        case localizedSubtitles
         
         // Legacy
         case version
@@ -251,7 +206,6 @@ public class StoreApp: NSManagedObject, Decodable, Fetchable, Federatable, @unch
         case versionDate
         case downloadURL
         case screenshotURLs
-        case legacyLocalizedDescriptions = "_localizedDescriptions"
     }
     
     public required init(from decoder: Decoder) throws
@@ -267,34 +221,14 @@ public class StoreApp: NSManagedObject, Decodable, Fetchable, Federatable, @unch
             self.name = try container.decode(String.self, forKey: .name)
             self.bundleIdentifier = try container.decode(String.self, forKey: .bundleIdentifier)
             self.developerName = try container.decode(String.self, forKey: .developerName)
+            self.localizedDescription = try container.decode(String.self, forKey: .localizedDescription)
             self.iconURL = try container.decode(URL.self, forKey: .iconURL)
             
-            if let localizedDescription = try container.decodeLocalizedValue(String.self, forKey: .localizedDescriptions) ?? container.decodeLocalizedValue(String.self, forKey: .legacyLocalizedDescriptions)
-            {
-                // Found matching localized description.
-                self.localizedDescription = localizedDescription
-            }
-            else
-            {
-                // No localized match, or no localized descriptions provided, so fall back to `localizedDescription`.
-                self.localizedDescription = try container.decode(String.self, forKey: .localizedDescription)
-            }
-            
-            if let localizedSubtitle = try container.decodeLocalizedValue(String.self, forKey: .localizedSubtitles)
-            {
-                // Found matching localized subtitle.
-                self.subtitle = localizedSubtitle
-            }
-            else
-            {
-                // No localized match, or no localized subitles provided, so fall back to `subtitle`.
-                self.subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
-            }
-            
+            self.subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
             self.isBeta = try container.decodeIfPresent(Bool.self, forKey: .isBeta) ?? false
             
             // Required for Marketplace apps, but we'll verify later.
-            self._marketplaceID = try container.decodeIfPresent(String.self, forKey: .marketplaceID)
+            self.marketplaceID = try container.decodeIfPresent(String.self, forKey: .marketplaceID)
             
             if let tintColorHex = try container.decodeIfPresent(String.self, forKey: .tintColor)
             {
@@ -443,23 +377,6 @@ public class StoreApp: NSManagedObject, Decodable, Fetchable, Federatable, @unch
                 self._tierIDs = nil
                 self._rewardID = nil
             }
-            
-            if let regions = try container.decodeIfPresent([String: [String]].self, forKey: .regions)
-            {
-                self.regions = regions as NSDictionary
-            }
-            else if let sourceURL = decoder.sourceURL, let sourceID = try? Source.sourceID(from: sourceURL), sourceID == Source.epicGamesSourceID
-            {
-                if let overrideExcludedRegions = UserDefaults.shared.epicGamesExcludedRegions
-                {
-                    self.regions = ["exclude": overrideExcludedRegions]
-                }
-                else
-                {
-                    // Default Epic's source to excluding Japan and Brazil until specified otherwise.
-                    self.regions = ["exclude": ["jp", "br"]]
-                }
-            }
         }
         catch
         {
@@ -490,34 +407,7 @@ internal extension StoreApp
         
         self._versions = NSOrderedSet(array: versions)
         
-        #if MARKETPLACE
-        
-        let latestSupportedVersion: AppVersion?
-        if self.bundleIdentifier == StoreApp.altstoreAppID, let currentVersion = self.installedApp?.version
-        {
-            // AltStore PAL can only update to "newer" versions (i.e. no downgrades),
-            // so find first supported version that also has "higher" version number.
-            // This allows us to silently release updates in the background without updating source too.
-            let version = versions.first { version in
-                guard version.isSupported else { return false }
-                
-                let isUpgrade = (currentVersion.compare(version.version, options: .numeric) == .orderedAscending)
-                let isSupported = isUpgrade || (version.version == currentVersion)
-                return isSupported
-            }
-            latestSupportedVersion = version
-        }
-        else
-        {
-            latestSupportedVersion = versions.first(where: { $0.isSupported })
-        }
-        
-        #else
-        
         let latestSupportedVersion = versions.first(where: { $0.isSupported })
-        
-        #endif
-        
         self.latestSupportedVersion = latestSupportedVersion
         
         for case let version as AppVersion in self._versions
@@ -538,17 +428,7 @@ internal extension StoreApp
         self._versionDate = latestVersion.date
         self._versionDescription = latestVersion.localizedDescription
         self._downloadURL = latestVersion.downloadURL
-        
-        // Use Int32(exactly:) initializer to avoid crash when size is larger than 2GB.
-        // This is purely for backwards compatibility, so just fall back to 0 if size is too large.
-        if let versionSize = latestVersion.size, let size = Int32(exactly: NSNumber(value: versionSize))
-        {
-            self._size = size
-        }
-        else
-        {
-            self._size = 0
-        }
+        self._size = Int32(latestVersion.size)
     }
     
     func setPermissions(_ permissions: Set<AppPermission>)
@@ -633,33 +513,6 @@ public extension StoreApp
         let globallyUniqueID = self.bundleIdentifier + "|" + sourceIdentifier
         return globallyUniqueID
     }
-    
-    // Will remove in the future, used to check whether app is installed while MarketplaceKit is buggy.
-    var _installedOpenURL: URL? {
-        if self.bundleIdentifier.contains(StoreApp.deltaAppID)
-        {
-            return URL(string: "delta://")
-        }
-        else if self.bundleIdentifier.contains(StoreApp.clipAppID)
-        {
-            return URL(string: "clip://")
-        }
-        else if self.bundleIdentifier.contains(StoreApp.notarizationSucksAppID)
-        {
-            return URL(string: "notarization-sucks://")
-        }
-        else
-        {
-            return nil
-        }
-    }
-    
-    var shareURL: URL? {
-        guard let sourceURL = self.source?.sourceURL, let host = sourceURL.host() else { return nil }
-        
-        let shareURL = URL(string: "https://altstore.io/source/\(host)\(sourceURL.path())?app=\(self.bundleIdentifier)")
-        return shareURL
-    }
 }
 
 public extension StoreApp
@@ -683,34 +536,6 @@ public extension StoreApp
     @nonobjc class func fetchRequest() -> NSFetchRequest<StoreApp>
     {
         return NSFetchRequest<StoreApp>(entityName: "StoreApp")
-    }
-    
-    class func browseTabFeaturedAppsFetchRequest() -> NSFetchRequest<StoreApp>
-    {
-        let fetchRequest = StoreApp.fetchRequest() as NSFetchRequest<StoreApp>
-        fetchRequest.returnsObjectsAsFaults = false
-        fetchRequest.sortDescriptors = [
-            // Sort by Source first to group into sections.
-            NSSortDescriptor(keyPath: \StoreApp._source?.featuredSortID, ascending: true),
-            
-            // Show uninstalled apps first.
-            // Sorting by StoreApp.installedApp crashes because InstalledApp does not respond to compare:
-            // Instead, sort by StoreApp.installedApp.storeApp.source.sourceIdentifier, which will be either nil OR source ID.
-            NSSortDescriptor(keyPath: \StoreApp.installedApp?.storeApp?.sourceIdentifier, ascending: true),
-            
-            // Show featured apps first.
-            // Sorting by StoreApp.featuringSource crashes because Source does not respond to compare:
-            // Instead, sort by StoreApp.featuringSource.identifier, which will be either nil OR source ID.
-            NSSortDescriptor(keyPath: \StoreApp.featuringSource?.identifier, ascending: false),
-            
-            // Randomize order within sections.
-            NSSortDescriptor(keyPath: \StoreApp.featuredSortID, ascending: true),
-            
-            // Sanity check to ensure stable ordering
-            NSSortDescriptor(keyPath: \StoreApp.bundleIdentifier, ascending: true)
-        ]
-        
-        return fetchRequest
     }
     
     class func makeAltStoreApp(version: String, buildVersion: String?, in context: NSManagedObjectContext) -> StoreApp

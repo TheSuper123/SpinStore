@@ -43,8 +43,10 @@ extension PatreonAPI
             let amount = Decimal(response.attributes.amount_cents) / 100
             self.amount = amount
             
-            let benefits = response.relationships?.benefits?.data.map(Benefit.init(response:))
-            self.benefits = benefits ?? []
+            guard let included, let benefitIDs = response.relationships?.benefits?.data.map(\.id) else { return }
+            
+            let benefits = benefitIDs.compactMap { included.benefits[$0] }.map(Benefit.init(response:))
+            self.benefits = benefits
         }
     }
 }

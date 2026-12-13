@@ -9,16 +9,18 @@
 	<key>INIntentDefinitionNamespace</key>
 	<string>TPucbY</string>
 	<key>INIntentDefinitionSystemVersion</key>
-	<string>23D56</string>
+	<string>20A5354i</string>
 	<key>INIntentDefinitionToolsBuildVersion</key>
-	<string>15F31d</string>
+	<string>12A8189n</string>
 	<key>INIntentDefinitionToolsVersion</key>
-	<string>15.4</string>
+	<string>12.0</string>
 	<key>INIntents</key>
 	<array>
 		<dict>
 			<key>INIntentCategory</key>
 			<string>information</string>
+			<key>INIntentConfigurable</key>
+			<true/>
 			<key>INIntentDescription</key>
 			<string>Select App</string>
 			<key>INIntentDescriptionID</key>
@@ -29,6 +31,16 @@
 			<true/>
 			<key>INIntentLastParameterTag</key>
 			<integer>2</integer>
+			<key>INIntentManagedParameterCombinations</key>
+			<dict>
+				<key>app</key>
+				<dict>
+					<key>INIntentParameterCombinationSupportsBackgroundExecution</key>
+					<true/>
+					<key>INIntentParameterCombinationUpdatesLinked</key>
+					<true/>
+				</dict>
+			</dict>
 			<key>INIntentName</key>
 			<string>ViewApp</string>
 			<key>INIntentParameters</key>

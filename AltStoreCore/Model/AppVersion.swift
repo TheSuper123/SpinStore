@@ -9,11 +9,10 @@
 import CoreData
 
 @objc(AppVersion)
-public class AppVersion: NSManagedObject, Decodable, Fetchable, Federatable
+public class AppVersion: NSManagedObject, Decodable, Fetchable
 {
     /* Properties */
     @NSManaged public var version: String
-    @NSManaged public var marketingVersion: String?
     
     // NULL does not work as expected with SQL Unique Constraints (because NULL != NULL),
     // so we store non-optional value and provide public accessor with optional return type.
@@ -25,17 +24,9 @@ public class AppVersion: NSManagedObject, Decodable, Fetchable, Federatable
     
     @NSManaged public var date: Date
     @NSManaged public var localizedDescription: String?
-    @NSManaged public var sha256: String?
-    
-    @nonobjc public var size: Int64? {
-        get { _size?.int64Value }
-        set { _size = newValue as? NSNumber }
-    }
-    @NSManaged @objc(size) private(set) var _size: NSNumber?
-    
     @NSManaged public var downloadURL: URL
-    @NSManaged public internal(set) var normalizedDownloadURL: String?
-    @NSManaged public internal(set) var assetURLs: [String: URL]?
+    @NSManaged public var size: Int64
+    @NSManaged public var sha256: String?
     
     @nonobjc public var minOSVersion: OperatingSystemVersion? {
         guard let osVersionString = self._minOSVersion else { return nil }
@@ -55,12 +46,10 @@ public class AppVersion: NSManagedObject, Decodable, Fetchable, Federatable
     
     @NSManaged public var appBundleID: String
     @NSManaged public var sourceID: String?
-    @NSManaged public var federatedID: String?
     
     /* Relationships */
     @NSManaged public private(set) var app: StoreApp?
     @NSManaged @objc(latestVersionApp) public internal(set) var latestSupportedVersionApp: StoreApp?
-    @NSManaged public var federatedItem: FederatedItem?
     
     private override init(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?)
     {
@@ -71,21 +60,13 @@ public class AppVersion: NSManagedObject, Decodable, Fetchable, Federatable
     {
         case version
         case buildVersion
-        case marketingVersion
         case date
         case localizedDescription
         case downloadURL
-        case assetURLs
         case size
         case sha256
         case minOSVersion
         case maxOSVersion
-        
-        // Localized
-        case localizedDescriptions
-        
-        // Legacy
-        case legacyLocalizedDescriptions = "_localizedDescriptions"
     }
     
     public required init(from decoder: Decoder) throws
@@ -100,47 +81,17 @@ public class AppVersion: NSManagedObject, Decodable, Fetchable, Federatable
             
             self.version = try container.decode(String.self, forKey: .version)
             self.buildVersion = try container.decodeIfPresent(String.self, forKey: .buildVersion)
-            self.marketingVersion = try container.decodeIfPresent(String.self, forKey: .marketingVersion)
             
             self.date = try container.decode(Date.self, forKey: .date)
+            self.localizedDescription = try container.decodeIfPresent(String.self, forKey: .localizedDescription)
             
-            if let localizedDescription = try container.decodeLocalizedValue(String.self, forKey: .localizedDescriptions) ?? container.decodeLocalizedValue(String.self, forKey: .legacyLocalizedDescriptions)
-            {
-                self.localizedDescription = localizedDescription
-            }
-            else
-            {
-                self.localizedDescription = try container.decodeIfPresent(String.self, forKey: .localizedDescription)
-            }
+            self.downloadURL = try container.decode(URL.self, forKey: .downloadURL)
+            self.size = try container.decode(Int64.self, forKey: .size)
             
-            var downloadURL = try container.decode(URL.self, forKey: .downloadURL)
-            
-            #if MARKETPLACE
-            
-            if downloadURL.lastPathComponent.lowercased() == "manifest.json"
-            {
-                // Special-case providing the ADP's manifest's URL instead of the ADP directory itself.
-                downloadURL.deleteLastPathComponent()
-            }
-            
-            // Remove trailing slash if it exists.
-            let lastComponent = downloadURL.lastPathComponent
-            downloadURL = downloadURL.deletingLastPathComponent().appendingPathComponent(lastComponent)
-            
-            #endif
-            
-            self.downloadURL = downloadURL
-            self.normalizedDownloadURL = downloadURL.normalizedForInstallURL()
-            self.assetURLs = try container.decodeIfPresent([String: URL].self, forKey: .assetURLs)
-            
-            self.size = try container.decodeIfPresent(Int64.self, forKey: .size)
             self.sha256 = try container.decodeIfPresent(String.self, forKey: .sha256)?.lowercased()
             
             self._minOSVersion = try container.decodeIfPresent(String.self, forKey: .minOSVersion)
-            
-            #if !MARKETPLACE
             self._maxOSVersion = try container.decodeIfPresent(String.self, forKey: .maxOSVersion)
-            #endif
         }
         catch
         {
@@ -157,11 +108,6 @@ public class AppVersion: NSManagedObject, Decodable, Fetchable, Federatable
 public extension AppVersion
 {
     var localizedVersion: String {
-        if let marketingVersion
-        {
-            return marketingVersion
-        }
-        
         guard let buildVersion else { return self.version }
         
         let localizedVersion = "\(self.version) (\(buildVersion))"
@@ -176,20 +122,6 @@ public extension AppVersion
         
         let versionID = "\(self.version)|\(buildVersion)"
         return versionID
-    }
-    
-    var globallyUniqueID: String? {
-        guard let sourceIdentifier = self.sourceID else { return nil }
-        
-        let globallyUniqueID = self.versionID + "|" + self.bundleIdentifier + "|" + sourceIdentifier
-        return globallyUniqueID
-    }
-        
-    var shareURL: URL? {
-        guard let sourceURL = self.app?.source?.sourceURL, let host = sourceURL.host() else { return nil }
-        
-        let shareURL = URL(string: "https://altstore.io/source/\(host)\(sourceURL.path())?app=\(self.appBundleID)&version=\(self.version)")
-        return shareURL
     }
 }
 

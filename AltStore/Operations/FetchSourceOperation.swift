@@ -13,7 +13,7 @@ import AltStoreCore
 import Roxas
 
 @objc(FetchSourceOperation)
-class FetchSourceOperation: ResultOperation<Source>, @unchecked Sendable
+class FetchSourceOperation: ResultOperation<Source>
 {
     let sourceURL: URL
     let managedObjectContext: NSManagedObjectContext
@@ -51,13 +51,6 @@ class FetchSourceOperation: ResultOperation<Source>, @unchecked Sendable
         let configuration = URLSessionConfiguration.default
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
-        
-        let bundleVersion = Bundle.main.object(forInfoDictionaryKey: kCFBundleVersionKey as String) as? String ?? "1"
-        #if MARKETPLACE
-        configuration.httpAdditionalHeaders = ["ALT_PAL_VER": bundleVersion]
-        #else
-        configuration.httpAdditionalHeaders = ["ALT_CLASSIC_VER": bundleVersion]
-        #endif
         
         self.session = URLSession(configuration: configuration)
     }
@@ -179,32 +172,16 @@ class FetchSourceOperation: ResultOperation<Source>, @unchecked Sendable
                     try self.verify(source, response: response)
                     try self.verifyPledges(for: source, in: childContext)
                     
-                    self.updateFediverseMetadata(for: source) { result in
-                        do { try result.get() }
-                        catch { Logger.main.error("Failed to update Fediverse metadata for source \(identifier, privacy: .public). \(error.localizedDescription, privacy: .public)") }
-                        
-                        childContext.perform {
-                            do
-                            {
-                                try childContext.save()
-                                
-                                self.managedObjectContext.perform {
-                                    if let source = Source.first(satisfying: NSPredicate(format: "%K == %@", #keyPath(Source.identifier), identifier), in: self.managedObjectContext)
-                                    {
-                                        self.finish(.success(source))
-                                    }
-                                    else
-                                    {
-                                        self.finish(.failure(OperationError.noSources))
-                                    }
-                                }
-                            }
-                            catch
-                            {
-                                self.managedObjectContext.perform {
-                                    self.finish(.failure(error))
-                                }
-                            }
+                    try childContext.save()
+                    
+                    self.managedObjectContext.perform {
+                        if let source = Source.first(satisfying: NSPredicate(format: "%K == %@", #keyPath(Source.identifier), identifier), in: self.managedObjectContext)
+                        {
+                            self.finish(.success(source))
+                        }
+                        else
+                        {
+                            self.finish(.failure(OperationError.noSources))
                         }
                     }
                 }
@@ -293,18 +270,6 @@ private extension FetchSourceOperation
         // We only assign `isPledged = true` because false is already the default,
         // and only one check needs to be true for isPledged to be true.
         
-        if normalizedPatreonURL == "patreon.com/rileyshane", let promoExpiration = Keychain.shared.palPromoExpiration, Date.now < promoExpiration
-        {
-            // User has promotional access to our betas, so treat all beta apps as if we've already pledged.
-            
-            for app in source.apps where app.isPledgeRequired
-            {
-                app.isPledged = true
-            }
-            
-            return
-        }
-        
         for app in source.apps where app.isPledgeRequired
         {
             if let requiredAppPledge = app.pledgeAmount
@@ -355,93 +320,6 @@ private extension FetchSourceOperation
                 guard responseURL.absoluteString.lowercased() != blockedSource.sourceURL?.absoluteString.lowercased() else {
                     throw SourceError.blocked(source, bundleIDs: blockedSource.bundleIDs, existingSource: self.source)
                 }
-            }
-        }
-    }
-}
-
-private extension FetchSourceOperation
-{
-    func updateFediverseMetadata(@AsyncManaged for source: Source, completion: @escaping (Result<Void, Error>) -> Void)
-    {
-        let startTime = CFAbsoluteTimeGetCurrent()
-        
-        Task<Void, Never> {
-            // TODO: Ignore sources that are not federated.
-            let sourceID = await $source.identifier
-            
-            do
-            {
-                async let sourceRecord = iCloudAPI.shared.fetchSource(id: sourceID)
-                async let newsItemRecords = iCloudAPI.shared.fetchNewsItems(for: source)
-                async let appRecords = iCloudAPI.shared.fetchApps(for: source)
-                async let appVersionRecords = iCloudAPI.shared.fetchAppVersions(for: source)
-                
-                let newsItemRecordsByID: [String: iCloudAPI.NewsItemRecord] = try await newsItemRecords.reduce(into: [:]) { $0[$1.identifier] = $1 }
-                let appRecordsByID: [String: iCloudAPI.AppRecord] = try await appRecords.reduce(into: [:]) { $0[$1.bundleID] = $1 }
-                let appVersionRecordsByID: [String: iCloudAPI.AppVersionRecord] = try await appVersionRecords.reduce(into: [:]) { $0[$1.globallyUniqueID] = $1 }
-                
-                let recordsCount = try await newsItemRecords.count + appRecords.count + appVersionRecords.count
-                guard let username = try await sourceRecord?.username else { return completion(.success(())) } // Ignore if no username in iCloud database
-                
-                await $source.perform { source in
-                    guard let context = source.managedObjectContext else { return }
-                    
-                    for newsItem in source.newsItems
-                    {
-                        guard
-                            let record = newsItemRecordsByID[newsItem.identifier], let statusID = record.statusID
-                        else { continue }
-                        
-                        newsItem.federatedID = statusID
-                        
-                        let uri = MastodonAPI.instanceURL.appending(path: "/users/\(username)/statuses/\(statusID)")
-                        let url = MastodonAPI.instanceURL.appending(path: "/@\(username)/\(statusID)")
-                        
-                        let placeholder = FederatedItem.makePlaceholder(identifier: statusID, uri: uri, url: url, in: context)
-                        newsItem.federatedItem = placeholder
-                    }
-                    
-                    for app in source.apps
-                    {
-                        guard
-                            let record = appRecordsByID[app.bundleIdentifier], let statusID = record.statusID
-                        else { continue }
-                        
-                        app.federatedID = statusID
-                        
-                        let uri = MastodonAPI.instanceURL.appending(path: "/users/\(username)/statuses/\(statusID)")
-                        let url = MastodonAPI.instanceURL.appending(path: "/@\(username)/\(statusID)")
-                        
-                        let placeholder = FederatedItem.makePlaceholder(identifier: statusID, uri: uri, url: url, in: context)
-                        app.federatedItem = placeholder
-                        
-                        for appVersion in app.versions
-                        {
-                            guard
-                                let globallyUniqueID = appVersion.globallyUniqueID, let record = appVersionRecordsByID[globallyUniqueID],
-                                let statusID = record.statusID
-                            else { continue }
-                            
-                            appVersion.federatedID = statusID
-                            
-                            let uri = MastodonAPI.instanceURL.appending(path: "/users/\(username)/statuses/\(statusID)")
-                            let url = MastodonAPI.instanceURL.appending(path: "/@\(username)/\(statusID)")
-                            
-                            let placeholder = FederatedItem.makePlaceholder(identifier: statusID, uri: uri, url: url, in: context)
-                            appVersion.federatedItem = placeholder
-                        }
-                    }
-                    
-                    Logger.main.info("Updated Fediverse metadata for \(recordsCount) records in source \(sourceID, privacy: .public) in \(CFAbsoluteTimeGetCurrent() - startTime) seconds.")
-                }
-                
-                completion(.success(()))
-            }
-            catch
-            {
-                Logger.main.info("Failed to update Fediverse metadata for source \(sourceID, privacy: .public) in \(CFAbsoluteTimeGetCurrent() - startTime) seconds. \(error.localizedDescription, privacy: .public)")
-                completion(.failure(error))
             }
         }
     }

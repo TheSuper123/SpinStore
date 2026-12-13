@@ -30,12 +30,11 @@ class SourcesViewController: UICollectionViewController
     
     private lazy var dataSource = self.makeDataSource()
     
+    private weak var _installingApp: StoreApp?
+    
     private var placeholderView: RSTPlaceholderView!
     private var placeholderViewButton: UIButton!
     private var placeholderViewCenterYConstraint: NSLayoutConstraint!
-
-    private var _viewDidAppear = false
-    private weak var _installingApp: StoreApp?
     
     override func viewDidLoad()
     {
@@ -58,11 +57,8 @@ class SourcesViewController: UICollectionViewController
         
         self.placeholderView = RSTPlaceholderView(frame: .zero)
         self.placeholderView.translatesAutoresizingMaskIntoConstraints = false
-        #if MARKETPLACE
-        self.placeholderView.textLabel.text = NSLocalizedString("What are sources?", comment: "")
-        #else
-        self.placeholderView.textLabel.text = NSLocalizedString("Add More Sources", comment: "")
-        #endif
+        self.placeholderView.textLabel.text = NSLocalizedString("Add More Sources!", comment: "")
+        self.placeholderView.detailTextLabel.text = NSLocalizedString("Sources determine what apps are available in AltStore. The more sources you add, the better your AltStore experience will be.\n\nDon’t know where to start? Try adding one of our Recommended Sources!", comment: "")
         self.placeholderView.detailTextLabel.textAlignment = .natural
         backgroundView.addSubview(self.placeholderView)
         
@@ -79,22 +75,6 @@ class SourcesViewController: UICollectionViewController
         self.placeholderView.stackView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 15, leading: 15, bottom: 15, trailing: 15)
         self.placeholderView.stackView.isLayoutMarginsRelativeArrangement = true
         self.placeholderView.stackView.addArrangedSubview(self.placeholderViewButton)
-        
-        var detailText = NSLocalizedString("Sources determine what apps are available in AltStore. The more sources you add, the better your AltStore experience will be.", comment: "")
-        
-        if let sources = UserDefaults.shared.recommendedSources, !sources.isEmpty
-        {
-            detailText += "\n\n"
-            detailText += NSLocalizedString("Don’t know where to start? Try adding one of our Recommended Sources!", comment: "")
-            
-            self.placeholderView.detailTextLabel.text = detailText
-            self.placeholderViewButton.isHidden = false
-        }
-        else
-        {
-            self.placeholderView.detailTextLabel.text = detailText
-            self.placeholderViewButton.isHidden = true
-        }
         
         self.placeholderViewCenterYConstraint = self.placeholderView.safeAreaLayoutGuide.centerYAnchor.constraint(equalTo: backgroundView.centerYAnchor, constant: 0)
         
@@ -119,7 +99,6 @@ class SourcesViewController: UICollectionViewController
     {
         super.viewDidAppear(animated)
         
-        self._viewDidAppear = true
         self.handleAddSourceDeepLink()
     }
     
@@ -314,13 +293,9 @@ private extension SourcesViewController
             cell.bannerView.iconImageView.isIndicatingActivity = false
             cell.bannerView.iconImageView.image = image
             
-            if let error
+            if let error = error
             {
-                Logger.main.error("Failed to load app icon: \(error.localizedDescription, privacy: .public)")
-            }
-            else
-            {
-                cell.bannerView.iconImageView.backgroundColor = .white
+                print("Error loading image:", error)
             }
         }
         
@@ -346,7 +321,7 @@ private extension SourcesViewController
 {
     func handleAddSourceDeepLink()
     {
-        guard let url = self.deepLinkSourceURL, self._viewDidAppear else { return }
+        guard let url = self.deepLinkSourceURL, self.view.window != nil else { return }
         
         // Only handle deep link once.
         self.deepLinkSourceURL = nil
@@ -374,8 +349,7 @@ private extension SourcesViewController
             }
         }
         
-        let context = DatabaseManager.shared.persistentContainer.newBackgroundSavingViewContext()
-        AppManager.shared.fetchSource(sourceURL: url, managedObjectContext: context) { (result) in
+        AppManager.shared.fetchSource(sourceURL: url) { (result) in
             do
             {
                 // Use @Managed before calling perform() to keep
@@ -439,18 +413,6 @@ private extension SourcesViewController
     
     func showSourceDetails(for source: Source)
     {
-        var source = source
-        
-        if source.managedObjectContext != DatabaseManager.shared.viewContext
-        {
-            let predicate = NSPredicate(format: "%K == %@", #keyPath(Source.identifier), source.identifier)
-            if let localSource = Source.first(satisfying: predicate, in: DatabaseManager.shared.viewContext)
-            {
-                // This source exists locally, so show local version instead.
-                source = localSource
-            }
-        }
-        
         self.performSegue(withIdentifier: "showSourceDetails", sender: source)
     }
     

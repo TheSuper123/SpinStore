@@ -48,20 +48,6 @@ class PatreonViewController: UICollectionViewController
         
         NotificationCenter.default.addObserver(self, selector: #selector(PatreonViewController.didUpdatePatrons(_:)), name: AppManager.didUpdatePatronsNotification, object: nil)
         
-        if #available(iOS 26, *)
-        {
-            let textAttributes = [NSAttributedString.Key.foregroundColor: UIColor.white]
-            
-            let appearance = UINavigationBarAppearance()
-            appearance.configureWithDefaultBackground()
-            appearance.shadowColor = nil
-            appearance.titleTextAttributes = textAttributes
-            appearance.largeTitleTextAttributes = textAttributes
-            
-            self.navigationItem.standardAppearance = appearance
-            self.navigationItem.scrollEdgeAppearance = appearance
-        }
-        
         self.update()
     }
     
@@ -138,19 +124,6 @@ private extension PatreonViewController
         Riley & Shane
         """, comment: "")
         
-        #if MARKETPLACE
-        
-        let isPatronText = NSLocalizedString("""
-        Hey ,
-        
-        You’re the best. Your account was linked successfully, so you now have access to our Patreon-exclusive apps. You can find them all in the Browse tab.
-        
-        Thanks for all of your support. Enjoy!
-        Riley & Shane
-        """, comment: "")
-        
-        #else
-        
         let isPatronText = NSLocalizedString("""
         Hey ,
         
@@ -159,8 +132,6 @@ private extension PatreonViewController
         Thanks for all of your support. Enjoy!
         Riley & Shane
         """, comment: "")
-        
-        #endif
         
         if let account = DatabaseManager.shared.patreonAccount(), PatreonAPI.shared.isAuthenticated
         {
@@ -205,16 +176,13 @@ private extension PatreonViewController
 {
     @objc func fetchPatrons()
     {
-        // User explicitly navigated to this screen, so allow fetching friend zone patrons.
-        UserDefaults.shared.shouldFetchFriendZonePatrons = true
-        
         AppManager.shared.updatePatronsIfNeeded()
         self.update()
     }
     
     @objc func openPatreonURL(_ sender: UIButton)
     {
-        let patreonURL = URL(string: "https://patreon.com/rileyshane")!
+        let patreonURL = URL(string: "https://altstore.io/patreon")!
         
         let safariViewController = SFSafariViewController(url: patreonURL)
         safariViewController.preferredControlTintColor = self.view.tintColor
