@@ -350,6 +350,15 @@ private extension MyAppsViewController
             
             cell.bannerView.button.isIndicatingActivity = false
             cell.bannerView.configure(for: installedApp, action: .custom(numberOfDaysText.uppercased()))
+            let expiry = DateFormatter.localizedString(from: installedApp.expirationDate, dateStyle: .short, timeStyle: .short)
+            let auto = UserDefaults.standard.isBackgroundRefreshEnabled ? "Auto ✓" : "Auto –"
+            let detail = cell.bannerView.subtitleLabel!
+            detail.numberOfLines = 2
+            detail.font = .preferredFont(forTextStyle: .caption2)
+            detail.adjustsFontSizeToFitWidth = true
+            detail.minimumScaleFactor = 0.7
+            detail.text = "v\(installedApp.version) · \(UIDevice.current.model) · \(auto)\n\(installedApp.bundleIdentifier) · \(expiry)"
+            cell.bannerView.accessibilityHint = detail.text
             
             cell.bannerView.iconImageView.isIndicatingActivity = true
             
@@ -830,10 +839,16 @@ private extension MyAppsViewController
         {
             let downloadProgress = Progress.discreteProgress(totalUnitCount: 100)
             downloadOperation = RSTAsyncBlockOperation { (operation) in
-                let downloadTask = URLSession.shared.downloadTask(with: url) { (fileURL, response, error) in
+                guard SpinPolicy.downloadAllowed(url) else {
+                    context.error = URLError(.badURL)
+                    operation.finish()
+                    return
+                }
+                let downloadTask = SpinDownloads.session.downloadTask(with: url) { (fileURL, response, error) in
                     do
                     {
                         let (fileURL, _) = try Result((fileURL, response), error).get()
+                        try SpinDownloads.validate(response)
                         
                         try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true, attributes: nil)
                         

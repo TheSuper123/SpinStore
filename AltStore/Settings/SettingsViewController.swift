@@ -360,6 +360,7 @@ private extension SettingsViewController
     @IBAction func toggleIsBackgroundRefreshEnabled(_ sender: UISwitch)
     {
         UserDefaults.standard.isBackgroundRefreshEnabled = sender.isOn
+        SpinRefresh.shared.schedule()
     }
     
     @IBAction func toggleEnforceThreeAppLimit(_ sender: UISwitch)

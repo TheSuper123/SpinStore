@@ -38,6 +38,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         guard DatabaseManager.shared.isStarted else { return }
         
         AppManager.shared.update()
+        SpinRefresh.shared.run()
         ServerManager.shared.startDiscovering()
         
         PatreonAPI.shared.refreshPatreonAccount()

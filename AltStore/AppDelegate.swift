@@ -226,7 +226,7 @@ private extension AppDelegate
                 
             case "install":
                 let queryItems = components.queryItems?.reduce(into: [String: String]()) { $0[$1.name.lowercased()] = $1.value } ?? [:]
-                guard let downloadURLString = queryItems["url"], let downloadURL = URL(string: downloadURLString) else { return false }
+                guard let downloadURLString = queryItems["url"], let downloadURL = URL(string: downloadURLString), SpinPolicy.downloadAllowed(downloadURL) else { return false }
                 
                 DispatchQueue.main.async {
                     NotificationCenter.default.post(name: AppDelegate.importAppDeepLinkNotification, object: nil, userInfo: [AppDelegate.importAppDeepLinkURLKey: downloadURL])
@@ -236,7 +236,7 @@ private extension AppDelegate
             
             case "source":
                 let queryItems = components.queryItems?.reduce(into: [String: String]()) { $0[$1.name.lowercased()] = $1.value } ?? [:]
-                guard let sourceURLString = queryItems["url"], let sourceURL = URL(string: sourceURLString) else { return false }
+                guard let sourceURLString = queryItems["url"], let sourceURL = URL(string: sourceURLString), SpinPolicy.downloadAllowed(sourceURL) else { return false }
                 
                 DispatchQueue.main.async {
                     NotificationCenter.default.post(name: AppDelegate.addSourceDeepLinkNotification, object: nil, userInfo: [AppDelegate.addSourceDeepLinkURLKey: sourceURL])
@@ -254,108 +254,19 @@ extension AppDelegate
 {
     private func prepareForBackgroundFetch()
     {
-        // "Fetch" every hour, but then refresh only those that need to be refreshed (so we don't drain the battery).
-        (UIApplication.shared as LegacyBackgroundFetching).setMinimumBackgroundFetchInterval(1 * 60 * 60)
-        
+        SpinRefresh.shared.register()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { (success, error) in
         }
         
-        #if DEBUG
-        UIApplication.shared.registerForRemoteNotifications()
-        #endif
     }
-    
-    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data)
-    {
-        let tokenParts = deviceToken.map { data -> String in
-            return String(format: "%02.2hhx", data)
-        }
-        
-        let token = tokenParts.joined()
-        print("Push Token:", token)
-    }
-    
-    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void)
-    {
-        self.application(application, performFetchWithCompletionHandler: completionHandler)
-    }
-    
-    func application(_ application: UIApplication, performFetchWithCompletionHandler backgroundFetchCompletionHandler: @escaping (UIBackgroundFetchResult) -> Void)
-    {
-        if UserDefaults.standard.isBackgroundRefreshEnabled && !UserDefaults.standard.presentedLaunchReminderNotification
-        {
-            let threeHours: TimeInterval = 3 * 60 * 60
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: threeHours, repeats: false)
-            
-            let content = UNMutableNotificationContent()
-            content.title = NSLocalizedString("App Refresh Tip", comment: "")
-            content.body = NSLocalizedString("The more you open SpinStore, the more chances it's given to refresh apps in the background.", comment: "")
-            
-            let request = UNNotificationRequest(identifier: "background-refresh-reminder5", content: content, trigger: trigger)
-            UNUserNotificationCenter.current().add(request)
-            
-            UserDefaults.standard.presentedLaunchReminderNotification = true
-        }
-        
-        BackgroundTaskManager.shared.performExtendedBackgroundTask { (taskResult, taskCompletionHandler) in
-            if let error = taskResult.error
-            {
-                print("Error starting extended background task. Aborting.", error)
-                backgroundFetchCompletionHandler(.failed)
-                taskCompletionHandler()
-                return
+
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable : Any], fetchCompletionHandler completion: @escaping (UIBackgroundFetchResult) -> Void) {
+        SpinRefresh.shared.run()
+        fetchSources { result in
+            switch result {
+            case .success: completion(.newData)
+            case .failure: completion(.failed)
             }
-            
-            if !DatabaseManager.shared.isStarted
-            {
-                DatabaseManager.shared.start() { (error) in
-                    if error != nil
-                    {
-                        backgroundFetchCompletionHandler(.failed)
-                        taskCompletionHandler()
-                    }
-                    else
-                    {
-                        self.performBackgroundFetch { (backgroundFetchResult) in
-                            backgroundFetchCompletionHandler(backgroundFetchResult)
-                        } refreshAppsCompletionHandler: { (refreshAppsResult) in
-                            taskCompletionHandler()
-                        }
-                    }
-                }
-            }
-            else
-            {
-                self.performBackgroundFetch { (backgroundFetchResult) in
-                    backgroundFetchCompletionHandler(backgroundFetchResult)
-                } refreshAppsCompletionHandler: { (refreshAppsResult) in
-                    taskCompletionHandler()
-                }
-            }
-        }
-    }
-    
-    func performBackgroundFetch(backgroundFetchCompletionHandler: @escaping (UIBackgroundFetchResult) -> Void,
-                                refreshAppsCompletionHandler: @escaping (Result<[String: Result<InstalledApp, Error>], Error>) -> Void)
-    {
-        self.fetchSources { (result) in
-            switch result
-            {
-            case .failure: backgroundFetchCompletionHandler(.failed)
-            case .success: backgroundFetchCompletionHandler(.newData)
-            }
-            
-            if !UserDefaults.standard.isBackgroundRefreshEnabled
-            {
-                refreshAppsCompletionHandler(.success([:]))
-            }
-        }
-        
-        guard UserDefaults.standard.isBackgroundRefreshEnabled else { return }
-        
-        DatabaseManager.shared.persistentContainer.performBackgroundTask { (context) in
-            let installedApps = InstalledApp.fetchAppsForBackgroundRefresh(in: context)
-            AppManager.shared.backgroundRefresh(installedApps, completionHandler: refreshAppsCompletionHandler)
         }
     }
 }

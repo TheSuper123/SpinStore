@@ -1943,10 +1943,7 @@ private extension AppManager
             let installedApp = try result.get()
             group.set(.success(installedApp), forAppWithBundleIdentifier: installedApp.bundleIdentifier)
             
-            if installedApp.bundleIdentifier == StoreApp.altstoreAppID
-            {
-                self.scheduleExpirationWarningLocalNotification(for: installedApp)
-            }
+            self.scheduleExpirationWarningLocalNotification(for: installedApp)
             
             WidgetCenter.shared.reloadAllTimelines()
             
@@ -2002,6 +1999,9 @@ private extension AppManager
     
     func scheduleExpirationWarningLocalNotification(for app: InstalledApp)
     {
+        let identifier = AppManager.expirationWarningNotificationID + "." + app.bundleIdentifier
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
+        guard app.isActive else { return }
         let notificationDate = app.expirationDate.addingTimeInterval(-1 * 60 * 60 * 24) // 24 hours before expiration.
         
         let timeIntervalUntilNotification = notificationDate.timeIntervalSinceNow
@@ -2013,11 +2013,11 @@ private extension AppManager
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: timeIntervalUntilNotification, repeats: false)
         
         let content = UNMutableNotificationContent()
-        content.title = NSLocalizedString("SpinStore Expiring Soon", comment: "")
-        content.body = NSLocalizedString("SpinStore will expire in 24 hours. Open the app and refresh it to prevent it from expiring.", comment: "")
+        content.title = app.name
+        content.body = spinText("Signature expires in 24 hours. Open SpinStore to refresh.", "Podpis wygaśnie za 24 godziny. Otwórz SpinStore i odnów podpis.")
         content.sound = .default
         
-        let request = UNNotificationRequest(identifier: AppManager.expirationWarningNotificationID, content: content, trigger: trigger)
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
         UNUserNotificationCenter.current().add(request)
     }
     

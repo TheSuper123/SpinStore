@@ -26,7 +26,7 @@ class DownloadAppOperation: ResultOperation<ALTApplication>
     private let bundleIdentifier: String
     private let destinationURL: URL
     
-    private let session = URLSession(configuration: .default)
+    private let session = SpinDownloads.session
     private let temporaryDirectory = FileManager.default.uniqueTemporaryURL()
     
     private var downloadPatreonAppContinuation: CheckedContinuation<URL, Error>?
@@ -274,7 +274,8 @@ private extension DownloadAppOperation
     
     func downloadFile(from downloadURL: URL) async throws -> URL
     {
-        try await withCheckedThrowingContinuation { continuation in
+        guard SpinPolicy.downloadAllowed(downloadURL) else { throw URLError(.badURL) }
+        return try await withCheckedThrowingContinuation { continuation in
             let downloadTask = self.session.downloadTask(with: downloadURL) { (fileURL, response, error) in
                 do
                 {
@@ -285,6 +286,7 @@ private extension DownloadAppOperation
                     }
                     
                     let (fileURL, _) = try Result((fileURL, response), error).get()
+                    try SpinDownloads.validate(response)
                     continuation.resume(returning: fileURL)
                 }
                 catch
@@ -556,10 +558,14 @@ private extension DownloadAppOperation
     
     func download(_ dependency: Dependency, for application: ALTApplication, progress: Progress, completionHandler: @escaping (Result<URL, Error>) -> Void)
     {
+        guard SpinPolicy.downloadAllowed(dependency.downloadURL) else {
+            return completionHandler(.failure(URLError(.badURL)))
+        }
         let downloadTask = self.session.downloadTask(with: dependency.downloadURL) { (fileURL, response, error) in
             do
             {
                 let (fileURL, _) = try Result((fileURL, response), error).get()
+                try SpinDownloads.validate(response)
                 defer { try? FileManager.default.removeItem(at: fileURL) }
                 
                 let path = dependency.path ?? dependency.preferredFilename
@@ -584,5 +590,30 @@ private extension DownloadAppOperation
         progress.addChild(downloadTask.progress, withPendingUnitCount: 1)
         
         downloadTask.resume()
+    }
+}
+
+// Apply the policy to the initial request and to every redirect.
+final class SpinDownloads: NSObject, URLSessionTaskDelegate {
+    private static let delegate = SpinDownloads()
+    private static let wifi = makeSession(false)
+    private static let cellular = makeSession(true)
+    static var session: URLSession { SpinPreferences.current.cellularDownloads ? cellular : wifi }
+
+    private static func makeSession(_ allowsCellular: Bool) -> URLSession {
+        let config = URLSessionConfiguration.default
+        config.allowsCellularAccess = allowsCellular
+        return URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(request.url.map(SpinPolicy.downloadAllowed) == true ? request : nil)
+    }
+
+    static func validate(_ response: URLResponse?) throws {
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              http.url.map(SpinPolicy.downloadAllowed) == true else { throw URLError(.badServerResponse) }
     }
 }

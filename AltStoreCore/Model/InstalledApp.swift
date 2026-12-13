@@ -276,43 +276,6 @@ public extension InstalledApp
         return installedApps
     }
     
-    class func fetchAppsForBackgroundRefresh(in context: NSManagedObjectContext) -> [InstalledApp]
-    {
-        // Date 6 hours before now.
-        let date = Date().addingTimeInterval(-1 * 6 * 60 * 60)
-        
-        let predicate = NSPredicate(format: "(%K == YES) AND (%K < %@) AND (%K != %@) AND (%K == nil OR %K == NO OR %K == YES)",
-                                    #keyPath(InstalledApp.isActive),
-                                    #keyPath(InstalledApp.refreshedDate), date as NSDate,
-                                    #keyPath(InstalledApp.bundleIdentifier), StoreApp.altstoreAppID,
-                                    #keyPath(InstalledApp.storeApp),
-                                    #keyPath(InstalledApp.storeApp.isPledgeRequired),
-                                    #keyPath(InstalledApp.storeApp.isPledged)
-        )
-        
-        var installedApps = InstalledApp.all(satisfying: predicate,
-                                             sortedBy: [NSSortDescriptor(keyPath: \InstalledApp.expirationDate, ascending: true)],
-                                             in: context)
-        
-        if let altStoreApp = InstalledApp.fetchAltStore(in: context), altStoreApp.refreshedDate < date
-        {
-            if let storeApp = altStoreApp.storeApp
-            {
-                if !storeApp.isPledgeRequired || storeApp.isPledged
-                {
-                    // Only add AltStore if it's the public version OR if it's the beta and we're pledged to it.
-                    installedApps.append(altStoreApp)
-                }
-            }
-            else
-            {
-                // No associated storeApp, so add it just to be safe.
-                installedApps.append(altStoreApp)
-            }
-        }
-        
-        return installedApps
-    }
 }
 
 public extension InstalledApp

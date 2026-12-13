@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		ABCD1234ABCD1234ABCD0007 /* SpinSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0006 /* SpinSettings.swift */; };
+		ABCD1234ABCD1234ABCD0005 /* SpinRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0004 /* SpinRefresh.swift */; };
+		ABCD1234ABCD1234ABCD0003 /* SpinPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0002 /* SpinPolicy.swift */; };
+		ABCD1234ABCD1234ABCD0001 /* SpinDevices.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0000 /* SpinDevices.swift */; };
 		0E33F94B8D78AB969FD309A3 /* Pods_AltStoreCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A08F67C18350C7990753F03F /* Pods_AltStoreCore.framework */; };
 		2A77E3D272F3D92436FAC272 /* Pods_AltStore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C9EEAA842DA87A88A870053B /* Pods_AltStore.framework */; };
 		A8BCEBEAC0620CF80A2FD26D /* Pods_AltServer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FC3822AB1C4CF1D4CDF7445D /* Pods_AltServer.framework */; };
@@ -634,6 +638,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		ABCD1234ABCD1234ABCD0006 /* SpinSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinSettings.swift; sourceTree = "<group>"; };
+		ABCD1234ABCD1234ABCD0004 /* SpinRefresh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinRefresh.swift; sourceTree = "<group>"; };
+		ABCD1234ABCD1234ABCD0002 /* SpinPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinPolicy.swift; sourceTree = "<group>"; };
+		ABCD1234ABCD1234ABCD0000 /* SpinDevices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinDevices.swift; sourceTree = "<group>"; };
 		11611D46F8A7C8B928E8156B /* Pods-AltServer.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AltServer.debug.xcconfig"; path = "Target Support Files/Pods-AltServer/Pods-AltServer.debug.xcconfig"; sourceTree = "<group>"; };
 		589BA531D903B28F292063E5 /* Pods-AltServer.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AltServer.release.xcconfig"; path = "Target Support Files/Pods-AltServer/Pods-AltServer.release.xcconfig"; sourceTree = "<group>"; };
 		A08F67C18350C7990753F03F /* Pods_AltStoreCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_AltStoreCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -1239,11 +1247,15 @@
 			path = Extensions;
 			sourceTree = "<group>";
 		};
-		BF0DCA642433BDE200E3A595 /* Analytics */ = {
+		BF0DCA642433BDE200E3A595 /* Spin */ = {
 			isa = PBXGroup;
 			children = (
+				ABCD1234ABCD1234ABCD0006 /* SpinSettings.swift */,
+				ABCD1234ABCD1234ABCD0004 /* SpinRefresh.swift */,
+				ABCD1234ABCD1234ABCD0002 /* SpinPolicy.swift */,
+				ABCD1234ABCD1234ABCD0000 /* SpinDevices.swift */,
 			);
-			path = Analytics;
+			path = Spin;
 			sourceTree = "<group>";
 		};
 		BF18BFE824857D7900DD5981 /* AltDaemon */ = {
@@ -1883,7 +1895,7 @@
 				BF56D2AD23DF9E170006506D /* App IDs */,
 				D5BDD9712B1FC8FA001F84DE /* Permissions */,
 				BFC51D7922972F1F00388324 /* Server */,
-				BF0DCA642433BDE200E3A595 /* Analytics */,
+				BF0DCA642433BDE200E3A595 /* Spin */,
 				BFF00D2E2501BD4B00746320 /* Intents */,
 				BFDB6A0922AAEDA1007EA6D6 /* Operations */,
 				BFD2478D2284C4C700981D42 /* Components */,
@@ -3268,6 +3280,10 @@
 				D5CF568C2A0D8EEC006D93E2 /* VerificationError.swift in Sources */,
 				D5B6F6AB2AD76541007EED5A /* PreviewAppScreenshotsViewController.swift in Sources */,
 				BFD2476E2284B9A500981D42 /* AppDelegate.swift in Sources */,
+				ABCD1234ABCD1234ABCD0007 /* SpinSettings.swift in Sources */,
+				ABCD1234ABCD1234ABCD0005 /* SpinRefresh.swift in Sources */,
+				ABCD1234ABCD1234ABCD0003 /* SpinPolicy.swift in Sources */,
+				ABCD1234ABCD1234ABCD0001 /* SpinDevices.swift in Sources */,
 				BF41B806233423AE00C593A3 /* TabBarController.swift in Sources */,
 				BFE00A202503097F00EB4D0C /* INInteraction+AltStore.swift in Sources */,
 				BFDB6A0B22AAEDB7007EA6D6 /* Operation.swift in Sources */,

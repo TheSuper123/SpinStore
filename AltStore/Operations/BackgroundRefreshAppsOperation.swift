@@ -57,7 +57,7 @@ class BackgroundRefreshAppsOperation: ResultOperation<[String: Result<InstalledA
     private let managedObjectContext: NSManagedObjectContext
     
     var presentsFinishedNotification: Bool = true
-    var ignoresServerNotFoundError: Bool = true
+    var ignoresServerNotFoundError: Bool = false
     
     private let refreshIdentifier: String = UUID().uuidString
     private var runningApplications: Set<String> = []
@@ -88,6 +88,13 @@ class BackgroundRefreshAppsOperation: ResultOperation<[String: Result<InstalledA
         }        
     }
     
+    private weak var activeGroup: RefreshGroup?
+
+    override func cancel() {
+        super.cancel()
+        managedObjectContext.perform { self.activeGroup?.cancel() }
+    }
+
     override func main()
     {
         super.main()
@@ -113,6 +120,7 @@ class BackgroundRefreshAppsOperation: ResultOperation<[String: Result<InstalledA
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 self.managedObjectContext.perform {
                     
+                    guard !self.isCancelled else { return self.finish(.failure(OperationError.cancelled)) }
                     let filteredApps = self.installedApps.filter { !self.runningApplications.contains($0.bundleIdentifier) }
                     if !self.runningApplications.isEmpty
                     {
@@ -120,6 +128,7 @@ class BackgroundRefreshAppsOperation: ResultOperation<[String: Result<InstalledA
                     }
                     
                     let group = AppManager.shared.refresh(filteredApps, presentingViewController: nil)
+                    self.activeGroup = group
                     group.beginInstallationHandler = { (installedApp) in
                         guard installedApp.bundleIdentifier == StoreApp.altstoreAppID else { return }
                         

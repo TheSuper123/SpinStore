@@ -82,6 +82,7 @@ extension LaunchViewController
         guard !self.didFinishLaunching else { return }
         
         AppManager.shared.update()
+        SpinRefresh.shared.run()
         AppManager.shared.updatePatronsIfNeeded()
         PatreonAPI.shared.refreshPatreonAccount()
         
