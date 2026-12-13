@@ -1,13 +1,22 @@
 import Foundation
-import CryptoKit
 import BigInt
+#if os(Linux)
+import Crypto
+#else
+import CryptoKit
 import Security
+#endif
 
 enum PairingCrypto {
     static func random(_ count: Int) throws -> Data {
+        #if os(Linux)
+        var generator = SystemRandomNumberGenerator()
+        return Data((0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
+        #else
         var bytes = [UInt8](repeating: 0, count: count)
         guard SecRandomCopyBytes(kSecRandomDefault, count, &bytes) == errSecSuccess else { throw TVPairError.authentication }
         return Data(bytes)
+        #endif
     }
     static func hash(_ data: Data) -> Data { Data(SHA512.hash(data: data)) }
     static func derive(_ key: Data, salt: String = "", info: String) -> Data {
