@@ -10,7 +10,7 @@ seen = set()
 with open(sys.argv[1], errors="replace") as log:
     for line in log:
         message = line.strip()
-        if not re.search(r"error:|Fatal error|Precondition failed|Assertion failed|Undefined symbols|\*\* .* FAILED \*\*|^ld: ", message, re.I):
+        if not re.search(r"error:|Fatal error|Precondition failed|Assertion failed|failed to (?:install|launch)|encountered an error|early unexpected exit|testing failed|Undefined symbols|\*\* .* FAILED \*\*|^ld: ", message, re.I):
             continue
         if message in seen or "://" in message or len(message) > 800:
             continue

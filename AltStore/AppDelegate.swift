@@ -36,6 +36,15 @@ extension AppDelegate
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
+
+    private var runningUnitTests: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
+            NSClassFromString("XCTestCase") != nil
+        #else
+        return false
+        #endif
+    }
     
     private let intentHandler = IntentHandler()
     private let viewAppIntentHandler = ViewAppIntentHandler()
@@ -44,6 +53,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     {
         // Register default settings before doing anything else.
         UserDefaults.registerDefaults()
+        if runningUnitTests {
+            // Hosted model tests must never reset a user's Keychain, contact servers or submit background tasks.
+            SecureValueTransformer.register()
+            return true
+        }
         UserDefaults.shared.set(application.alternateIconName, forKey: "spin.alternateIcon")
         
         DatabaseManager.shared.start { (error) in
@@ -130,6 +144,12 @@ extension AppDelegate
     {
         // Called when a new scene session is being created.
         // Use this method to select a configuration to create the new scene with.
+        if runningUnitTests {
+            let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+            configuration.storyboard = nil
+            configuration.delegateClass = UnitTestSceneDelegate.self
+            return configuration
+        }
         return UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
     }
     
@@ -364,5 +384,17 @@ private extension AppDelegate
                 completionHandler(.failure(error))
             }
         }
+    }
+}
+
+private final class UnitTestSceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        self.window = window
+        window.makeKeyAndVisible()
     }
 }
