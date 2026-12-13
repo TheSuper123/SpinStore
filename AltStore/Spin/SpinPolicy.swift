@@ -130,3 +130,32 @@ enum SpinPairing {
         return true
     }
 }
+
+enum SpinEndpoint {
+    static func trustedOrigin(_ input: String) -> URL? {
+        guard let url = URL(string: input), SpinPolicy.downloadAllowed(url),
+              url.query == nil, url.fragment == nil, ["", "/"].contains(url.path),
+              !input.contains("\\"), !input.contains("%"), !input.contains("@"),
+              let host = url.host, host.contains("."), !host.hasSuffix(".") else { return nil }
+        return url
+    }
+
+    static var selected: URL? {
+        guard UserDefaults.standard.bool(forKey: "spin.local"),
+              let value = UserDefaults.standard.string(forKey: "spin.v3") else { return nil }
+        return trustedOrigin(value)
+    }
+}
+
+enum SpinServiceError: LocalizedError {
+    case http(Int), anisette, adi
+    var errorDescription: String? {
+        switch self {
+        case .http(403): return spinText("HTTP 403. Access denied. Check authorization.", "HTTP 403. Brak dostępu. Sprawdź uprawnienia.")
+        case .http(503): return spinText("HTTP 503. Service unavailable. Retry later.", "HTTP 503. Usługa niedostępna. Spróbuj później.")
+        case .http(let code): return "HTTP \(code)"
+        case .adi: return spinText("ADI -45063. Check the trusted Anisette server and reset its provisioning in Settings.", "ADI -45063. Sprawdź zaufany serwer Anisette i wyzeruj jego dane w ustawieniach.")
+        case .anisette: return spinText("Invalid Anisette v3 response. Check the server.", "Nieprawidłowa odpowiedź Anisette v3. Sprawdź serwer.")
+        }
+    }
+}

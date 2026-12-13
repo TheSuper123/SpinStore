@@ -45,7 +45,7 @@ private extension Notification.Name {
 
 final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     private enum Row: Int, CaseIterable {
-        case days, history, tunnel, pairing, forget, cellular, automatic, releases, exportSettings, importSettings, certificates, diagnostics, news, about
+        case days, history, tunnel, anisette, pairing, forget, cellular, automatic, releases, exportSettings, importSettings, certificates, diagnostics, news, about
     }
     private let defaults = UserDefaults.standard
     private weak var pairingPicker: UIDocumentPickerViewController?
@@ -77,8 +77,8 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         switch Row.allCases[section] {
-        case .tunnel: return spinText("Experimental. Import your own RP file and start LocalDevVPN manually. AltServer still provides Anisette. Turn off to restore Classic transport.",
-            "Eksperymentalne. Zaimportuj własny plik RP i włącz ręcznie LocalDevVPN. AltServer nadal dostarcza Anisette. Wyłącz opcję, aby wrócić do transportu Classic.")
+        case .tunnel: return spinText("Experimental. Import your own RP file and start LocalDevVPN manually. Anisette requires AltServer or a trusted v3 server. Turn off to restore Classic transport.",
+            "Eksperymentalne. Zaimportuj własny plik RP i włącz ręcznie LocalDevVPN. Anisette wymaga AltServera lub zaufanego serwera v3. Wyłącz opcję, aby wrócić do transportu Classic.")
         case .days: return spinText("iOS decides when background tasks run. Keep AltServer available.",
                                      "iOS wybiera moment wykonania zadania. Zapewnij dostęp do AltServer.")
         case .cellular: return spinText("Applies to IPA downloads, sources, dependencies and release checks. Installation still requires AltServer.",
@@ -110,6 +110,9 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
             control.addTarget(self, action: #selector(localChanged), for: .valueChanged)
             cell.accessoryView = control
             cell.selectionStyle = .none
+        case .anisette:
+            cell.textLabel?.text = "Anisette v3"
+            cell.detailTextLabel?.text = defaults.string(forKey: "spin.v3") ?? "AltServer"
         case .pairing: cell.textLabel?.text = spinText("Import RP pairing file", "Importuj plik parowania RP")
         case .forget: cell.textLabel?.text = spinText("Forget local pairing", "Usuń lokalne parowanie")
         case .days:
@@ -145,7 +148,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
             cell.accessoryType = .none
         case .diagnostics:
             cell.textLabel?.text = "AltServer · \(ServerManager.shared.discoveredServers.count)"
-            cell.detailTextLabel?.text = "Anisette · AltServer\n" + spinText("Background access", "Dostęp w tle") + (UIApplication.shared.backgroundRefreshStatus == .available ? " ✓" : " –")
+            cell.detailTextLabel?.text = "Anisette · " + (SpinEndpoint.selected?.host ?? "AltServer") + "\n" + spinText("Background access", "Dostęp w tle") + (UIApplication.shared.backgroundRefreshStatus == .available ? " ✓" : " –")
             cell.selectionStyle = .none
             cell.accessoryType = .none
         case .news: cell.textLabel?.text = spinText("News", "Wiadomości")
@@ -156,6 +159,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
 
     @objc private func localChanged(_ sender: UISwitch) {
         defaults.set(sender.isOn, forKey: "spin.local")
+        reload()
     }
 
     @objc private func interval(_ sender: UIStepper) {
@@ -176,6 +180,29 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: true)
         switch Row.allCases[path.section] {
+        case .anisette:
+            let alert = UIAlertController(title: "Anisette v3", message: spinText(
+                "Local mode only. Enter a trusted HTTPS origin. It receives provisioning data and a random identifier. Saving resets this identity.",
+                "Tylko w trybie lokalnym. Podaj zaufany adres HTTPS. Serwer otrzyma dane aktywacji i losowy identyfikator. Zapis wyzeruje tę tożsamość."), preferredStyle: .alert)
+            alert.addTextField {
+                $0.keyboardType = .URL
+                $0.autocapitalizationType = .none
+                $0.text = self.defaults.string(forKey: "spin.v3")
+                $0.placeholder = "https://anisette.example.org"
+            }
+            alert.addAction(UIAlertAction(title: spinText("Cancel", "Anuluj"), style: .cancel))
+            alert.addAction(UIAlertAction(title: "AltServer", style: .default) { _ in
+                self.defaults.removeObject(forKey: "spin.v3")
+                Keychain.shared.spinADI = nil
+                self.reload()
+            })
+            alert.addAction(UIAlertAction(title: spinText("Trust and save", "Zaufaj i zapisz"), style: .default) { _ in
+                guard let text = alert.textFields?.first?.text, let origin = SpinEndpoint.trustedOrigin(text) else { return self.failure() }
+                Keychain.shared.spinADI = nil
+                self.defaults.set(origin.absoluteString, forKey: "spin.v3")
+                self.reload()
+            })
+            present(alert, animated: true)
         case .pairing:
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: false)
             pairingPicker = picker

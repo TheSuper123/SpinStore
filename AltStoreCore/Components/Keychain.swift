@@ -50,6 +50,9 @@ public class Keychain
     @KeychainItem(key: "spin.rp.v1")
     public var spinPairing: Data?
 
+    @KeychainItem(key: "spin.adi.v3")
+    public var spinADI: Data?
+
     @KeychainItem(key: "appleIDEmailAddress")
     public var appleIDEmailAddress: String?
     

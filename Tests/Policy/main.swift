@@ -102,3 +102,11 @@ for length in [0,31,32,33] {
 }
 precondition(!SpinPairing.valid(Data(count: 65537)))
 precondition(!SpinPairing.valid(Data("invalid".utf8)))
+for input in ["http://a.example", "https://a.example/path", "https://a.example#secret", "https://a.example?token=a", "https://u:p@a.example", "file:///test"] {
+    precondition(SpinEndpoint.trustedOrigin(input) == nil)
+}
+precondition(SpinEndpoint.trustedOrigin("https://a.example:8080/") != nil)
+for code in [403,503] {
+    precondition(SpinServiceError.http(code).localizedDescription.contains(String(code)))
+}
+print("SpinPairing and Anisette endpoint checks passed")

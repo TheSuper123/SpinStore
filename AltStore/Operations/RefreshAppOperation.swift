@@ -39,7 +39,7 @@ class RefreshAppOperation: ResultOperation<InstalledApp>
                 throw error
             }
             
-            guard let server = self.context.server, let profiles = self.context.provisioningProfiles else { throw OperationError.invalidParameters }
+            guard let profiles = self.context.provisioningProfiles else { throw OperationError.invalidParameters }
             
             guard let app = self.context.app else { throw OperationError.appNotFound(name: nil) }
             guard let udid = Bundle.main.object(forInfoDictionaryKey: Bundle.Info.deviceID) as? String else { throw OperationError.unknownUDID }
@@ -86,6 +86,7 @@ class RefreshAppOperation: ResultOperation<InstalledApp>
                 return
             }
 
+            guard let server = self.context.server else { throw OperationError.invalidParameters }
             ServerManager.shared.connect(to: server) { (result) in
                 switch result
                 {

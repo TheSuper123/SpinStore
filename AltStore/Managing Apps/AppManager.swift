@@ -214,7 +214,7 @@ extension AppManager
             return operation
         }
         
-        let findServerOperation = self.findServer(context: context) { _ in }
+        let findServerOperation = SpinEndpoint.selected == nil ? self.findServer(context: context) { _ in } : nil
         
         let authenticationOperation = AuthenticationOperation(context: context, presentingViewController: presentingViewController)
         authenticationOperation.resultHandler = { (result) in
@@ -226,7 +226,7 @@ extension AppManager
             
             completionHandler(result)
         }
-        authenticationOperation.addDependency(findServerOperation)
+        if let findServerOperation { authenticationOperation.addDependency(findServerOperation) }
         
         self.run([authenticationOperation], context: context)
         

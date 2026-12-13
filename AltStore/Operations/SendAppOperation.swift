@@ -39,9 +39,9 @@ class SendAppOperation: ResultOperation<SpinDestination>
             return
         }
         
-        guard let resignedApp = self.context.resignedApp, let server = self.context.server else { return self.finish(.failure(OperationError.invalidParameters)) }
+        guard let resignedApp = self.context.resignedApp else { return self.finish(.failure(OperationError.invalidParameters)) }
         
-        Logger.sideload.notice("Sending app \(self.context.bundleIdentifier, privacy: .public) to AltServer \(server.localizedName ?? "nil", privacy: .public)...")
+
         
         // self.context.resignedApp.fileURL points to the app bundle, but we want the .ipa.
         let app = AnyApp(name: resignedApp.name, bundleIdentifier: self.context.bundleIdentifier, url: resignedApp.fileURL, storeApp: nil)
@@ -54,6 +54,7 @@ class SendAppOperation: ResultOperation<SpinDestination>
             }
         } catch { return self.finish(.failure(error)) }
 
+        guard let server = self.context.server else { return self.finish(.failure(OperationError.invalidParameters)) }
         // Connect to server.
         ServerManager.shared.connect(to: server) { (result) in
             switch result

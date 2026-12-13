@@ -613,6 +613,9 @@ final class SpinDownloads: NSObject, URLSessionTaskDelegate {
     }
 
     static func validate(_ response: URLResponse?) throws {
+        if let http = response as? HTTPURLResponse, [403, 503].contains(http.statusCode) {
+            throw SpinServiceError.http(http.statusCode)
+        }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
               http.url.map(SpinPolicy.downloadAllowed) == true else { throw URLError(.badServerResponse) }
     }
