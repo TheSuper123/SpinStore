@@ -2,6 +2,8 @@ import UIKit
 import UniformTypeIdentifiers
 import AltStoreCore
 import BackgroundTasks
+import LocalAuthentication
+import AltSign
 
 enum SpinUpdates {
     static let releases = URL(string: "https://github.com/TheSuper123/SpinStore/releases")!
@@ -45,9 +47,11 @@ private extension Notification.Name {
 
 final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     private enum Row: Int, CaseIterable {
-        case days, history, tunnel, anisette, pairing, forget, cellular, automatic, releases, exportSettings, importSettings, certificates, diagnostics, news, about
+        case days, history, tunnel, anisette, pairing, forget, cellular, automatic, releases, exportSettings, importSettings, certificates, liveContainer, diagnostics, news, about
     }
     private let defaults = UserDefaults.standard
+    private var exportFolder: URL?
+    private weak var certificatePicker: UIDocumentPickerViewController?
     private weak var pairingPicker: UIDocumentPickerViewController?
 
     override func viewDidLoad() {
@@ -146,6 +150,8 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
             cell.textLabel?.text = Keychain.shared.signingCertificate == nil ? spinText("No local certificate", "Brak lokalnego certyfikatu") : spinText("Stored in Keychain", "Zapisany w pęku kluczy")
             cell.selectionStyle = .none
             cell.accessoryType = .none
+        case .liveContainer:
+            cell.textLabel?.text = spinText("Export encrypted P12 for LiveContainer", "Eksportuj zaszyfrowany P12 dla LiveContainer")
         case .diagnostics:
             cell.textLabel?.text = "AltServer · \(ServerManager.shared.discoveredServers.count)"
             cell.detailTextLabel?.text = "Anisette · " + (SpinEndpoint.selected?.host ?? "AltServer") + "\n" + spinText("Background access", "Dostęp w tle") + (UIApplication.shared.backgroundRefreshStatus == .available ? " ✓" : " –")
@@ -180,6 +186,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: true)
         switch Row.allCases[path.section] {
+        case .liveContainer: exportCertificate()
         case .anisette:
             let alert = UIAlertController(title: "Anisette v3", message: spinText(
                 "Local mode only. Enter a trusted HTTPS origin. It receives provisioning data and a random identifier. Saving resets this identity.",
@@ -239,6 +246,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        if controller === certificatePicker { clearExport(); return }
         do {
             if controller === pairingPicker, let url = urls.first {
                 let scoped = url.startAccessingSecurityScopedResource()
@@ -273,5 +281,65 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
         let alert = UIAlertController(title: "SpinStore", message: spinText("Cannot read or write settings.", "Błąd odczytu lub zapisu ustawień."), preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)
+    }
+}
+
+private extension SpinSettings {
+    func clearExport() {
+        if let folder = exportFolder { try? FileManager.default.removeItem(at: folder) }
+        exportFolder = nil
+    }
+
+    func exportCertificate() {
+        let prompt = UIAlertController(title: "LiveContainer · PKCS#12", message: spinText(
+            "This file contains your private signing key. Keep it on your device. Enter a unique password of at least 16 characters, never your Apple password.",
+            "Plik zawiera prywatny klucz podpisywania. Zachowaj go na urządzeniu. Wpisz unikalne hasło o długości co najmniej 16 znaków. Nie używaj hasła Apple."), preferredStyle: .alert)
+        for _ in 0..<2 {
+            prompt.addTextField {
+                $0.isSecureTextEntry = true
+                $0.placeholder = spinText("Export password", "Hasło eksportu")
+            }
+        }
+        prompt.addAction(UIAlertAction(title: spinText("Cancel", "Anuluj"), style: .cancel))
+        prompt.addAction(UIAlertAction(title: spinText("Export private key", "Eksportuj klucz prywatny"), style: .destructive) { [weak prompt] _ in
+            guard let password = prompt?.textFields?.first?.text, password.count >= 16,
+                  password.utf8.count <= 128, !password.utf8.contains(0),
+                  password == prompt?.textFields?.last?.text else { return self.failure() }
+            let reason = spinText("Export the signing key", "Eksport klucza podpisywania")
+            LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+                DispatchQueue.main.async {
+                    guard success, self.view.window != nil else { return }
+                    self.writeCertificate(password: password)
+                }
+            }
+        })
+        present(prompt, animated: true)
+    }
+
+    func writeCertificate(password: String) {
+        do {
+            guard let raw = Keychain.shared.signingCertificate,
+                  let certificate = ALTCertificate(p12Data: raw, password: nil),
+                  certificate.privateKey != nil, certificate.data != nil,
+                  let encrypted = certificate.encryptedP12Data(withPassword: password),
+                  let verified = ALTCertificate(p12Data: encrypted, password: password),
+                  verified.serialNumber == certificate.serialNumber, verified.privateKey != nil else { return failure() }
+            clearExport()
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            exportFolder = folder
+            let file = folder.appendingPathComponent("SpinStore.p12")
+            try encrypted.write(to: file, options: [.atomic, .completeFileProtection])
+            let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+            certificatePicker = picker
+            picker.delegate = self
+            present(picker, animated: true)
+        } catch { clearExport(); failure() }
+    }
+}
+
+extension SpinSettings {
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        if controller === certificatePicker { clearExport() }
     }
 }
