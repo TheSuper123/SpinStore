@@ -83,6 +83,7 @@ extension LaunchViewController
         
         AppManager.shared.update()
         SpinRefresh.shared.run()
+        SpinUpdates.checkIfDue()
         AppManager.shared.updatePatronsIfNeeded()
         PatreonAPI.shared.refreshPatreonAccount()
         

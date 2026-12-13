@@ -98,6 +98,10 @@ class SettingsViewController: UITableViewController
     {
         super.viewDidLoad()
         
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "SpinStore", style: .plain, target: self, action: #selector(openSpinSettings))
+        mastodonButton.isHidden = true
+        twitterButton.isHidden = true
+        threadsButton.isHidden = true
         let nib = UINib(nibName: "SettingsHeaderFooterView", bundle: nil)
         self.prototypeHeaderFooterView = nib.instantiate(withOwner: nil, options: nil)[0] as? SettingsHeaderFooterView
         
@@ -301,6 +305,7 @@ private extension SettingsViewController
     {
         switch section
         {
+        case .patreon: return true
         case .macDirtyCow:
             let isHidden = !(UserDefaults.standard.isCowExploitSupported && UserDefaults.standard.isDebugModeEnabled)
             return isHidden
@@ -357,6 +362,10 @@ private extension SettingsViewController
         self.present(alertController, animated: true, completion: nil)
     }
     
+    @objc private func openSpinSettings() {
+        navigationController?.pushViewController(SpinSettings(style: .insetGrouped), animated: true)
+    }
+
     @IBAction func toggleIsBackgroundRefreshEnabled(_ sender: UISwitch)
     {
         UserDefaults.standard.isBackgroundRefreshEnabled = sender.isOn
@@ -499,7 +508,7 @@ private extension SettingsViewController
     
     @IBAction func followAltStoreGitHub()
     {
-        let safariURL = URL(string: "https://github.com/altstoreio")!
+        let safariURL = URL(string: "https://github.com/TheSuper123/SpinStore")!
         UIApplication.shared.open(safariURL, options: [:])
     }
 }
@@ -665,29 +674,7 @@ extension SettingsViewController
             switch row
             {
             case .sendFeedback:
-                if MFMailComposeViewController.canSendMail()
-                {
-                    let mailViewController = MFMailComposeViewController()
-                    mailViewController.mailComposeDelegate = self
-                    mailViewController.setToRecipients(["support@altstore.io"])
-                    
-                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                    {
-                        mailViewController.setSubject("AltStore Beta \(version) Feedback")
-                    }
-                    else
-                    {
-                        mailViewController.setSubject("AltStore Beta Feedback")
-                    }
-                    
-                    self.present(mailViewController, animated: true, completion: nil)
-                }
-                else
-                {
-                    let toastView = ToastView(text: NSLocalizedString("Cannot Send Mail", comment: ""), detailText: nil)
-                    toastView.show(in: self)
-                }
-                
+                UIApplication.shared.open(URL(string: "https://github.com/TheSuper123/SpinStore/issues/new")!)
             case .refreshAttempts, .responseCaching: break
             }
             

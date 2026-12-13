@@ -1,0 +1,205 @@
+import UIKit
+import UniformTypeIdentifiers
+import AltStoreCore
+import BackgroundTasks
+
+enum SpinUpdates {
+    static let releases = URL(string: "https://github.com/TheSuper123/SpinStore/releases")!
+    private struct Release: Decodable {
+        let tag_name: String
+        let draft: Bool
+        let prerelease: Bool
+    }
+
+    static func checkIfDue() {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "spin.checkUpdates"),
+              (defaults.object(forKey: "spin.lastCheck") as? Date ?? .distantPast).timeIntervalSinceNow < -86400 else { return }
+        let url = URL(string: "https://api.github.com/repos/TheSuper123/SpinStore/releases/latest")!
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.allowsCellularAccess = SpinPreferences.current.cellularDownloads
+        let session = URLSession(configuration: configuration)
+        session.dataTask(with: url) { data, response, _ in
+            defer { session.finishTasksAndInvalidate() }
+            guard let http = response as? HTTPURLResponse, http.url == url else { return }
+            if http.statusCode == 404 {
+                defaults.removeObject(forKey: "spin.latest")
+                defaults.set(Date(), forKey: "spin.lastCheck")
+                return
+            }
+            guard http.statusCode == 200, let data = data,
+                  let release = try? JSONDecoder().decode(Release.self, from: data),
+                  !release.draft, !release.prerelease,
+                  release.tag_name.range(of: "^v?[0-9]+[.][0-9]+[.][0-9]+$", options: .regularExpression) != nil else { return }
+            let version = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
+            defaults.set(version, forKey: "spin.latest")
+            defaults.set(Date(), forKey: "spin.lastCheck")
+            DispatchQueue.main.async { NotificationCenter.default.post(name: .spinVersion, object: nil) }
+        }.resume()
+    }
+}
+
+private extension Notification.Name {
+    static let spinVersion = Notification.Name("spin.version")
+}
+
+final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
+    private enum Row: Int, CaseIterable {
+        case days, history, cellular, automatic, releases, exportSettings, importSettings, certificates, diagnostics, news, about
+    }
+    private let defaults = UserDefaults.standard
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "SpinStore"
+        NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .spinVersion, object: nil)
+    }
+
+    @objc private func reload() { tableView.reloadData() }
+
+    override func numberOfSections(in tableView: UITableView) -> Int { Row.allCases.count }
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { 1 }
+
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        switch Row.allCases[section] {
+        case .days: return "SpinRefresh"
+        case .cellular: return spinText("Cellular Data", "Dane komórkowe")
+        case .automatic: return spinText("Updates", "Aktualizacje")
+        case .exportSettings: return spinText("Preferences", "Preferencje")
+        case .certificates: return spinText("Certificates", "Certyfikaty")
+        case .diagnostics: return spinText("Diagnostics", "Diagnostyka")
+        case .about: return spinText("About SpinStore", "O SpinStore")
+        default: return nil
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        switch Row.allCases[section] {
+        case .days: return spinText("iOS decides when background tasks run. Keep AltServer available.",
+                                     "iOS wybiera moment wykonania zadania. Zapewnij dostęp do AltServer.")
+        case .cellular: return spinText("Applies to IPA downloads, dependencies and release checks. Installation still requires AltServer.",
+                                         "Dotyczy pobierania IPA, zależności i sprawdzania wydań. Instalacja nadal wymaga AltServer.")
+        case .automatic: return spinText("Checks GitHub on launch, at most once per day after a successful check.",
+                                          "Przy uruchomieniu sprawdza GitHub. Po udanym sprawdzeniu czeka dobę.")
+        case .importSettings: return spinText("Only the refresh interval and cellular download preference are transferred.",
+                                              "Przenoszony jest tylko interwał odnowień i zgoda na pobieranie przez sieć komórkową.")
+        case .about: return "Install once. Stay signed.\nFree. Open source. Powered by AltStore.\nAGPL-3.0 · Riley Testut & contributors · TVPair (MIT)"
+        default: return nil
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
+        cell.textLabel?.numberOfLines = 0
+        cell.detailTextLabel?.numberOfLines = 0
+        cell.accessoryType = .disclosureIndicator
+        let settings = SpinPreferences.current
+        let row = Row.allCases[path.section]
+        switch row {
+        case .days:
+            cell.textLabel?.text = spinText("Interval (days)", "Interwał (dni)") + " · \(settings.days)"
+            let control = UIStepper()
+            control.minimumValue = 1
+            control.maximumValue = 6
+            control.value = Double(settings.days)
+            control.addTarget(self, action: #selector(interval(_:)), for: .valueChanged)
+            cell.accessoryView = control
+            cell.selectionStyle = .none
+        case .history: cell.textLabel?.text = spinText("Refresh history", "Historia odnowień")
+        case .cellular, .automatic:
+            let control = UISwitch()
+            control.tag = path.section
+            control.isOn = row == .cellular ? settings.cellularDownloads : defaults.bool(forKey: "spin.checkUpdates")
+            control.addTarget(self, action: #selector(toggle(_:)), for: .valueChanged)
+            cell.accessoryView = control
+            cell.selectionStyle = .none
+            cell.textLabel?.text = row == .cellular ? spinText("Allow downloads", "Zezwól na pobieranie") : spinText("Check GitHub", "Sprawdzaj GitHub")
+        case .releases:
+            cell.textLabel?.text = "GitHub Releases"
+            if let latest = defaults.string(forKey: "spin.latest"),
+               let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                cell.detailTextLabel?.text = current.compare(latest, options: .numeric) == .orderedAscending
+                    ? spinText("Available", "Dostępna wersja") + " " + latest : spinText("Up to date", "Wersja aktualna")
+            }
+        case .exportSettings: cell.textLabel?.text = spinText("Export JSON", "Eksportuj JSON")
+        case .importSettings: cell.textLabel?.text = spinText("Import JSON", "Importuj JSON")
+        case .certificates:
+            cell.textLabel?.text = Keychain.shared.signingCertificate == nil ? spinText("No local certificate", "Brak lokalnego certyfikatu") : spinText("Stored in Keychain", "Zapisany w pęku kluczy")
+            cell.selectionStyle = .none
+            cell.accessoryType = .none
+        case .diagnostics:
+            cell.textLabel?.text = "AltServer · \(ServerManager.shared.discoveredServers.count)"
+            cell.detailTextLabel?.text = "Anisette · AltServer\n" + spinText("Background access", "Dostęp w tle") + (UIApplication.shared.backgroundRefreshStatus == .available ? " ✓" : " –")
+            cell.selectionStyle = .none
+            cell.accessoryType = .none
+        case .news: cell.textLabel?.text = spinText("News", "Wiadomości")
+        case .about: cell.textLabel?.text = spinText("Source code and licenses", "Kod źródłowy i licencje")
+        }
+        return cell
+    }
+
+    @objc private func interval(_ sender: UIStepper) {
+        defaults.set(Int(sender.value), forKey: "spin.days")
+        SpinRefresh.shared.schedule()
+        reload()
+    }
+
+    @objc private func toggle(_ sender: UISwitch) {
+        if sender.tag == Row.cellular.rawValue {
+            defaults.set(sender.isOn, forKey: "spin.cellularDownloads")
+        } else {
+            defaults.set(sender.isOn, forKey: "spin.checkUpdates")
+            SpinUpdates.checkIfDue()
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
+        tableView.deselectRow(at: path, animated: true)
+        switch Row.allCases[path.section] {
+        case .history:
+            let history = UIStoryboard(name: "Settings", bundle: nil).instantiateViewController(withIdentifier: "spinHistory")
+            navigationController?.pushViewController(history, animated: true)
+        case .news:
+            if let news = (tabBarController as? TabBarController)?.newsController { present(news, animated: true) }
+        case .about: UIApplication.shared.open(URL(string: "https://github.com/TheSuper123/SpinStore")!)
+        case .releases: UIApplication.shared.open(SpinUpdates.releases)
+        case .exportSettings:
+            do {
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("SpinStore.json")
+                try JSONEncoder().encode(SpinPreferences.current).write(to: url, options: .atomic)
+                present(UIDocumentPickerViewController(forExporting: [url], asCopy: true), animated: true)
+            } catch { failure() }
+        case .importSettings:
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.json], asCopy: true)
+            picker.delegate = self
+            present(picker, animated: true)
+        default: break
+        }
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        do {
+            guard let url = urls.first, let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                  size <= 4096 else { throw CocoaError(.fileReadCorruptFile) }
+            let prefs = try JSONDecoder().decode(SpinPreferences.self, from: Data(contentsOf: url))
+            guard (1...6).contains(prefs.days) else { throw CocoaError(.fileReadCorruptFile) }
+            let message = "\(prefs.days) " + spinText("days", "dni") + " · LTE/5G " + (prefs.cellularDownloads ? "✓" : "–")
+            let alert = UIAlertController(title: spinText("Import settings?", "Zaimportować ustawienia?"), message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: spinText("Cancel", "Anuluj"), style: .cancel))
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in
+                do {
+                    try prefs.save()
+                    SpinRefresh.shared.schedule()
+                    self.reload()
+                } catch { self.failure() }
+            })
+            present(alert, animated: true)
+        } catch { failure() }
+    }
+
+    private func failure() {
+        let alert = UIAlertController(title: "SpinStore", message: spinText("Cannot read or write settings.", "Błąd odczytu lub zapisu ustawień."), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
+    }
+}
