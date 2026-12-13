@@ -218,6 +218,10 @@ private extension FetchSourceOperation
         var bundleIDs = Set<String>()
         for app in source.apps
         {
+            // SpinStore updates must not be supplied by an arbitrary third-party source.
+            guard !app.bundleIdentifier.lowercased().contains(StoreApp.altstoreAppID) else {
+                throw URLError(.noPermissionsToReadFile)
+            }
             guard !bundleIDs.contains(app.bundleIdentifier) else { throw SourceError.duplicateBundleID(app.bundleIdentifier, source: source) }
             bundleIDs.insert(app.bundleIdentifier)
 

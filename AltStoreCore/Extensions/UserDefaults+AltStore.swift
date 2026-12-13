@@ -87,21 +87,10 @@ public extension UserDefaults
         let ios14 = OperatingSystemVersion(majorVersion: 14, minorVersion: 0, patchVersion: 0)
         let localServerSupportsRefreshing = !ProcessInfo.processInfo.isOperatingSystemAtLeast(ios14)
         
-        let ios16 = OperatingSystemVersion(majorVersion: 16, minorVersion: 0, patchVersion: 0)
-        let ios16_2 = OperatingSystemVersion(majorVersion: 16, minorVersion: 2, patchVersion: 0)
-        let ios15_7_2 = OperatingSystemVersion(majorVersion: 15, minorVersion: 7, patchVersion: 2)
-        
-        // MacDirtyCow supports iOS 14.0 - 15.7.1 OR 16.0 - 16.1.2
-        let isMacDirtyCowSupported =
-        (ProcessInfo.processInfo.isOperatingSystemAtLeast(ios14) && !ProcessInfo.processInfo.isOperatingSystemAtLeast(ios15_7_2)) ||
-        (ProcessInfo.processInfo.isOperatingSystemAtLeast(ios16) && !ProcessInfo.processInfo.isOperatingSystemAtLeast(ios16_2))
-        
-        #if DEBUG
-        let permissionCheckingDisabled = true
-        #else
+        // Respect system limits and always perform permission review, including debug builds.
+        let isMacDirtyCowSupported = false
         let permissionCheckingDisabled = false
-        #endif
-        
+
         // Pre-iOS 15 doesn't support custom sorting, so default to sorting by name.
         // Otherwise, default to `default` sorting (a.k.a. "source order").
         let preferredAppSorting: AppSorting = if #available(iOS 15, *) { .default } else { .name }
@@ -121,12 +110,9 @@ public extension UserDefaults
         UserDefaults.standard.register(defaults: defaults)
         UserDefaults.shared.register(defaults: defaults)
         
-        if !isMacDirtyCowSupported
-        {
-            // Disable ignoreActiveAppsLimit if running iOS version that doesn't support MacDirtyCow.
-            UserDefaults.standard.ignoreActiveAppsLimit = false
-        }
-        
+        UserDefaults.standard.ignoreActiveAppsLimit = false
+        UserDefaults.standard.permissionCheckingDisabled = false
+
         #if !BETA
         UserDefaults.standard.responseCachingDisabled = false
         #endif
