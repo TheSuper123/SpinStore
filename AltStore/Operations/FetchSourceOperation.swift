@@ -52,7 +52,8 @@ class FetchSourceOperation: ResultOperation<Source>
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         
-        self.session = URLSession(configuration: configuration)
+        configuration.allowsCellularAccess = SpinPreferences.current.cellularDownloads
+        self.session = URLSession(configuration: configuration, delegate: SpinDownloads.delegate, delegateQueue: nil)
     }
     
     override func cancel() 
@@ -88,6 +89,10 @@ class FetchSourceOperation: ResultOperation<Source>
             }
         }
         
+        guard SpinPolicy.downloadAllowed(sourceURL) else {
+            managedObjectContext.perform { self.finish(.failure(URLError(.badURL))) }
+            return
+        }
         let dataTask = self.session.dataTask(with: self.sourceURL) { (data, response, error) in
             
             let childContext = DatabaseManager.shared.persistentContainer.newBackgroundContext(withParent: self.managedObjectContext)
@@ -96,6 +101,7 @@ class FetchSourceOperation: ResultOperation<Source>
                 do
                 {
                     let (data, response) = try Result((data, response), error).get()
+                    try SpinDownloads.validate(response)
                     
                     let decoder = AltStoreCore.JSONDecoder()
                     decoder.dateDecodingStrategy = .custom({ (decoder) -> Date in
@@ -199,6 +205,7 @@ class FetchSourceOperation: ResultOperation<Source>
         dataTask.resume()
         
         self.dataTask = dataTask
+        self.session.finishTasksAndInvalidate()
     }
 }
 

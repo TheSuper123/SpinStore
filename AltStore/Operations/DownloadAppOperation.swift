@@ -595,7 +595,7 @@ private extension DownloadAppOperation
 
 // Apply the policy to the initial request and to every redirect.
 final class SpinDownloads: NSObject, URLSessionTaskDelegate {
-    private static let delegate = SpinDownloads()
+    static let delegate = SpinDownloads()
     private static let wifi = makeSession(false)
     private static let cellular = makeSession(true)
     static var session: URLSession { SpinPreferences.current.cellularDownloads ? cellular : wifi }

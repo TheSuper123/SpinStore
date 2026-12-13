@@ -28,7 +28,7 @@ enum SpinUpdates {
                 return
             }
             guard http.statusCode == 200, let data = data,
-                  let release = try? JSONDecoder().decode(Release.self, from: data),
+                  let release = try? Foundation.JSONDecoder().decode(Release.self, from: data),
                   !release.draft, !release.prerelease,
                   release.tag_name.range(of: "^v?[0-9]+[.][0-9]+[.][0-9]+$", options: .regularExpression) != nil else { return }
             let version = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
@@ -77,8 +77,8 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
         switch Row.allCases[section] {
         case .days: return spinText("iOS decides when background tasks run. Keep AltServer available.",
                                      "iOS wybiera moment wykonania zadania. Zapewnij dostęp do AltServer.")
-        case .cellular: return spinText("Applies to IPA downloads, dependencies and release checks. Installation still requires AltServer.",
-                                         "Dotyczy pobierania IPA, zależności i sprawdzania wydań. Instalacja nadal wymaga AltServer.")
+        case .cellular: return spinText("Applies to IPA downloads, sources, dependencies and release checks. Installation still requires AltServer.",
+                                         "Dotyczy pobierania IPA, źródeł, zależności i sprawdzania wydań. Instalacja nadal wymaga AltServer.")
         case .automatic: return spinText("Checks GitHub on launch, at most once per day after a successful check.",
                                           "Przy uruchomieniu sprawdza GitHub. Po udanym sprawdzeniu czeka dobę.")
         case .importSettings: return spinText("Only the refresh interval and cellular download preference are transferred.",
@@ -181,7 +181,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
         do {
             guard let url = urls.first, let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
                   size <= 4096 else { throw CocoaError(.fileReadCorruptFile) }
-            let prefs = try JSONDecoder().decode(SpinPreferences.self, from: Data(contentsOf: url))
+            let prefs = try Foundation.JSONDecoder().decode(SpinPreferences.self, from: Data(contentsOf: url))
             guard (1...6).contains(prefs.days) else { throw CocoaError(.fileReadCorruptFile) }
             let message = "\(prefs.days) " + spinText("days", "dni") + " · LTE/5G " + (prefs.cellularDownloads ? "✓" : "–")
             let alert = UIAlertController(title: spinText("Import settings?", "Zaimportować ustawienia?"), message: message, preferredStyle: .alert)
