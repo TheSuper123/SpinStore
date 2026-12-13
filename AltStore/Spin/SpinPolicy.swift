@@ -181,3 +181,10 @@ enum SpinTVPolicy {
             bundle == profileBundle && team == profileTeam && devices.contains(device) && certificates.contains(serial)
     }
 }
+
+enum SpinAutomation {
+    static func shortcut(enabled: Bool, local: Bool, connected: Bool) -> URL? {
+        guard enabled, local, !connected else { return nil }
+        return URL(string: "shortcuts://run-shortcut?name=SpinTunnel")
+    }
+}

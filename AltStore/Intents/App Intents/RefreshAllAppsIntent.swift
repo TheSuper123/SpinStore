@@ -42,9 +42,17 @@ extension RefreshAllAppsIntent
     {
         private(set) var operation: BackgroundRefreshAppsOperation?
         
+        private var stopped = false
+
+        func cancel() {
+            stopped = true
+            operation?.cancel()
+        }
+
         func set(_ operation: BackgroundRefreshAppsOperation?)
         {
             self.operation = operation
+            if stopped { operation?.cancel() }
         }
     }
 }
@@ -139,7 +147,15 @@ struct RefreshAllAppsIntent: AppIntent, CustomIntentMigratedAppIntent, Predictab
 @available(iOS 17.0, *)
 private extension RefreshAllAppsIntent
 {
-    func refreshAllApps() async throws
+    func refreshAllApps() async throws {
+        try await withTaskCancellationHandler(operation: {
+            try await runRefresh()
+        }, onCancel: {
+            Task { await self.operationActor.cancel() }
+        })
+    }
+
+    func runRefresh() async throws
     {
         if !DatabaseManager.shared.isStarted
         {
@@ -160,6 +176,7 @@ private extension RefreshAllAppsIntent
         let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
         let installedApps = await context.perform { InstalledApp.fetchAppsForRefreshingAll(in: context) }
         
+        try Task.checkCancellation()
         try await withCheckedThrowingContinuation { continuation in
             let operation = AppManager.shared.backgroundRefresh(installedApps, presentsNotifications: self.presentsNotifications) { (result) in
                 do
@@ -205,8 +222,20 @@ struct SpinTunnelRefreshIntent: AppIntent {
         let refresh = RefreshAllAppsIntent(presentsNotifications: true)
         do {
             try await OnDeviceClient.waitForTunnel()
-            try await refresh.refreshAllApps()
-            return .result(value: true)
+            let result = await withTaskGroup(of: Bool.self) { group in
+                group.addTask {
+                    do { try await refresh.refreshAllApps(); return true }
+                    catch { return false }
+                }
+                group.addTask {
+                    try? await Task.sleep(nanoseconds: 22_000_000_000)
+                    return false
+                }
+                let first = await group.next() ?? false
+                group.cancelAll()
+                return first
+            }
+            return .result(value: result)
         } catch {
             return .result(value: false)
         }

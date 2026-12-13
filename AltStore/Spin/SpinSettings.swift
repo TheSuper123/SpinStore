@@ -50,7 +50,7 @@ private extension Notification.Name {
 
 final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     private enum Row: Int, CaseIterable {
-        case days, history, tunnel, anisette, pairing, forget, cellular, automatic, releases, exportSettings, importSettings, certificates, liveContainer, diagnostics, news, about
+        case days, history, tunnel, shortcut, anisette, pairing, forget, cellular, automatic, releases, exportSettings, importSettings, certificates, liveContainer, diagnostics, news, about
     }
     private let defaults = UserDefaults.standard
     private var exportFolder: URL?
@@ -117,6 +117,16 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
             control.addTarget(self, action: #selector(localChanged), for: .valueChanged)
             cell.accessoryView = control
             cell.selectionStyle = .none
+        case .shortcut:
+            let control = UISwitch()
+            control.tag = path.section
+            control.isOn = defaults.bool(forKey: "spin.shortcut")
+            control.addTarget(self, action: #selector(toggle(_:)), for: .valueChanged)
+            cell.accessoryView = control
+            cell.selectionStyle = .none
+            cell.textLabel?.text = "Refresh All → SpinTunnel"
+            cell.detailTextLabel?.text = spinText("Only enable after creating your trusted SpinTunnel shortcut. Requires local mode and Anisette v3.",
+                "Najpierw utwórz własny zaufany skrót SpinTunnel. Wymaga trybu lokalnego i Anisette v3.")
         case .anisette:
             cell.textLabel?.text = "Anisette v3"
             cell.detailTextLabel?.text = defaults.string(forKey: "spin.v3") ?? "AltServer"
@@ -160,6 +170,21 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
             cell.detailTextLabel?.text = "Anisette · " + (SpinEndpoint.selected?.host ?? "AltServer") + "\n" + spinText("Background access", "Dostęp w tle") + (UIApplication.shared.backgroundRefreshStatus == .available ? " ✓" : " –")
             cell.selectionStyle = .none
             cell.accessoryType = .none
+            let formatter = DateFormatter()
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .long
+            var details = cell.detailTextLabel?.text ?? ""
+            if let file = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+               let bytes = try? Data(contentsOf: file), let profile = ALTProvisioningProfile(data: bytes) {
+                details += "\n" + spinText("Embedded profile expires ", "Profil w pakiecie wygasa ") + formatter.string(from: profile.expirationDate)
+            }
+            if DatabaseManager.shared.isStarted, let store = InstalledApp.fetchAltStore(in: DatabaseManager.shared.viewContext) {
+                details += "\nSpinRefresh · " + formatter.string(from: store.expirationDate)
+            }
+            if let retry = defaults.object(forKey: "spin.retry") as? Date {
+                details += "\n" + spinText("Next attempt after ", "Ponowienie po ") + formatter.string(from: retry)
+            }
+            cell.detailTextLabel?.text = details
         case .news: cell.textLabel?.text = spinText("News", "Wiadomości")
         case .about: cell.textLabel?.text = spinText("Source code and licenses", "Kod źródłowy i licencje")
         }
@@ -178,7 +203,9 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     }
 
     @objc private func toggle(_ sender: UISwitch) {
-        if sender.tag == Row.cellular.rawValue {
+        if sender.tag == Row.shortcut.rawValue {
+            defaults.set(sender.isOn, forKey: "spin.shortcut")
+        } else if sender.tag == Row.cellular.rawValue {
             defaults.set(sender.isOn, forKey: "spin.cellularDownloads")
         } else {
             defaults.set(sender.isOn, forKey: "spin.checkUpdates")

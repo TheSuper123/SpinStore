@@ -724,6 +724,14 @@ private extension MyAppsViewController
     
     @IBAction func refreshAllApps(_ sender: UIBarButtonItem)
     {
+        if let shortcut = SpinAutomation.shortcut(enabled: UserDefaults.standard.bool(forKey: "spin.shortcut"),
+                                                   local: SpinEndpoint.selected != nil,
+                                                   connected: OnDeviceClient.hasLocalAddress()) {
+            UIApplication.shared.open(shortcut, options: [:]) { opened in
+                if !opened { ToastView(error: SpinDeviceFailure.tunnel).show(in: self) }
+            }
+            return
+        }
         let installedApps = InstalledApp.fetchAppsForRefreshingAll(in: DatabaseManager.shared.viewContext)
         guard !installedApps.isEmpty else {
             let error: Error

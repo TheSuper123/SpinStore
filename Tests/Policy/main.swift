@@ -148,3 +148,14 @@ do {
     }
 }
 print("SpinConnect profile policy checks passed")
+
+for enabled in [false,true] {
+    for local in [false,true] {
+        for connected in [false,true] {
+            let action = SpinAutomation.shortcut(enabled: enabled, local: local, connected: connected)
+            precondition((action != nil) == (enabled && local && !connected))
+            if let action { precondition(action.scheme == "shortcuts" && action.host == "run-shortcut") }
+        }
+    }
+}
+print("SpinTunnel shortcut routing passed")
