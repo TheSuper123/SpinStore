@@ -31,7 +31,9 @@ final class OnDeviceClient: Sendable
     // idevice calls block their thread, so they all run on this shared background queue one at a time.
     private static let queue = DispatchQueue(label: "com.marcel.spinstore.on-device-client", qos: .userInitiated)
 
-    init(pairingFile: Data) throws
+    private let television: (host: String, port: UInt16)?
+
+    init(pairingFile: Data, television: (host: String, port: UInt16)? = nil) throws
     {
         let record: [String: Any]?
         do
@@ -46,6 +48,10 @@ final class OnDeviceClient: Sendable
         // RP-pairing records (iOS 17+) contain `private_key` (and older lockdown records aren't supported yet).
         guard let record, !record.isEmpty, SpinPairing.valid(pairingFile) else { throw OnDeviceError.invalidPairingFile() }
 
+        if let tv = television {
+            guard SpinPolicy.privateIPv4(tv.host), tv.port != 0 else { throw SpinDeviceFailure.service }
+        }
+        self.television = television
         self.pairingFileData = pairingFile
     }
 
@@ -171,7 +177,9 @@ private extension OnDeviceClient
     {
         // Make sure the device is reachable (Wi-Fi + VPN on) before we touch the tunnel. (This also means a socket error later can't be blamed on the VPN.)
         try Task.checkCancellation()
-        guard await Self.isReachable() else { throw SpinDeviceFailure.tunnel }
+        if television == nil {
+            guard await Self.isReachable() else { throw SpinDeviceFailure.tunnel }
+        }
 
         try Task.checkCancellation()
         return try await withCheckedThrowingContinuation { continuation in
@@ -200,6 +208,10 @@ private extension OnDeviceClient
 
         // 2. Open the encrypted tunnel to the device through the VPN and perform the RSD handshake.
         var address = Self.tunnelAddress
+        if let tv = television {
+            address.sin_port = tv.port.bigEndian
+            guard inet_pton(AF_INET, tv.host, &address.sin_addr) == 1 else { throw SpinDeviceFailure.service }
+        }
         let addressSize = idevice_socklen_t(MemoryLayout<sockaddr_in>.size)
 
         var adapter: OpaquePointer?
@@ -207,7 +219,7 @@ private extension OnDeviceClient
 
         let connectError = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: idevice_sockaddr.self, capacity: 1) { address in
-                tunnel_create_rppairing(address, addressSize, Self.tunnelHost, pairingFile, nil, nil, &adapter, &handshake) // The two nils signal idevice to use its default PIN (000000).
+                tunnel_create_rppairing(address, addressSize, television?.host ?? Self.tunnelHost, pairingFile, nil, nil, &adapter, &handshake) // The two nils signal idevice to use its default PIN (000000).
             }
         }
         if let connectError

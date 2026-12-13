@@ -5,7 +5,7 @@ if ! command -v swiftc >/dev/null; then export PATH="/workspace/.swift-spin/usr/
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 core=Packages/TVPairCore/Sources/TVPairCore
-swiftc -module-cache-path "$temp/cache" AltStore/Spin/SpinPolicy.swift "$core"/{Models,OPACK}.swift Tests/Policy/main.swift -o "$temp/check"
+swiftc -module-cache-path "$temp/cache" AltStore/Spin/SpinPolicy.swift "$core"/{Models,OPACK,TVOSExecutable}.swift Tests/Policy/main.swift -o "$temp/check"
 "$temp/check"
 for target in AltStore AltStoreCore AltWidget AltServer Shared Packages; do
     git ls-files -z -- "$target/*.swift" | xargs -0 swiftc -frontend -parse

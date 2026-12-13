@@ -159,3 +159,13 @@ enum SpinServiceError: LocalizedError {
         }
     }
 }
+
+extension SpinPolicy {
+    static func privateIPv4(_ host: String) -> Bool {
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        let bytes = parts.compactMap { UInt8($0) }
+        guard bytes.count == 4, bytes.map({ String($0) }).joined(separator: ".") == host else { return false }
+        return bytes[0] == 10 || (bytes[0] == 172 && (16...31).contains(bytes[1])) ||
+            (bytes[0] == 192 && bytes[1] == 168)
+    }
+}

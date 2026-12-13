@@ -110,3 +110,26 @@ for code in [403,503] {
     precondition(SpinServiceError.http(code).localizedDescription.contains(String(code)))
 }
 print("SpinPairing and Anisette endpoint checks passed")
+
+do {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let plist: [String: Any] = ["CFBundleIdentifier":"com.marcel.mutube", "CFBundleExecutable":"MuTube", "CFBundleSupportedPlatforms":["AppleTVOS"]]
+    try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0).write(to: dir.appendingPathComponent("Info.plist"))
+    for platform: UInt32 in [2,3,8] {
+        let words: [UInt32] = [0xfeedfacf,0x0100000c,0,2,1,24,0,0,0x32,24,platform,0,0,0]
+        let bytes = words.withUnsafeBytes { Data($0) }
+        try bytes.write(to: dir.appendingPathComponent("MuTube"))
+        let id = try? TVOSExecutable.inspect(bundle: dir)
+        precondition(id == (platform == 3 ? "com.marcel.mutube" : nil))
+        for size in 0..<bytes.count {
+            precondition((try? TVOSExecutable.validate(Data(bytes.prefix(size)))) == nil)
+        }
+    }
+}
+print("Synthetic MuTube tvOS Mach-O checks passed")
+for host in ["10.0.0.1", "172.16.0.2", "192.168.0.1"] { precondition(SpinPolicy.privateIPv4(host)) }
+for host in ["172.32.0.1", "127.0.0.1", "10.1", "10.1.1.01", "8.8.8.8", "192.168.0.1.example"] {
+    precondition(!SpinPolicy.privateIPv4(host))
+}
