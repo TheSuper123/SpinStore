@@ -34,6 +34,7 @@ class RefreshAttemptsViewController: UITableViewController
     {
         super.viewDidLoad()
         
+        title = spinText("Refresh history", "Historia odnowień")
         self.tableView.dataSource = self.dataSource
     }
 }
@@ -49,23 +50,25 @@ private extension RefreshAttemptsViewController
         let dataSource = RSTFetchedResultsTableViewDataSource(fetchRequest: fetchRequest, managedObjectContext: DatabaseManager.shared.viewContext)
         dataSource.cellConfigurationHandler = { [weak self] (cell, attempt, indexPath) in
             let cell = cell as! RefreshAttemptTableViewCell
-            cell.dateLabel.text = self?.dateFormatter.string(from: attempt.date)
+            let mode = attempt.identifier.hasPrefix("manual-") ? spinText("Manual", "Ręcznie") : spinText("Background or Shortcut", "W tle lub skrót")
+            cell.dateLabel.text = (self?.dateFormatter.string(from: attempt.date) ?? "") + " · " + mode
+            cell.dateLabel.numberOfLines = 0
             cell.errorDescriptionLabel.text = attempt.errorDescription
             
             if attempt.isSuccess
             {
-                cell.successLabel.text = NSLocalizedString("Success", comment: "")
+                cell.successLabel.text = spinText("Success", "Sukces")
                 cell.successLabel.textColor = .refreshGreen
             }
             else
             {
-                cell.successLabel.text = NSLocalizedString("Failure", comment: "")
+                cell.successLabel.text = spinText("Failure", "Błąd")
                 cell.successLabel.textColor = .refreshRed
             }
         }
         
         let placeholderView = RSTPlaceholderView()
-        placeholderView.textLabel.text = NSLocalizedString("No Refresh Attempts", comment: "")
+        placeholderView.textLabel.text = spinText("No Refresh Attempts", "Brak prób odnowienia")
         placeholderView.detailTextLabel.text = NSLocalizedString("The more you use SpinStore, the more often iOS will allow it to refresh apps in the background.", comment: "")
         dataSource.placeholderView = placeholderView
         

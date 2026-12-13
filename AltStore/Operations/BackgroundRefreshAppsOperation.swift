@@ -74,7 +74,7 @@ class BackgroundRefreshAppsOperation: ResultOperation<[String: Result<InstalledA
     {
         super.finish(result)
         
-        self.scheduleFinishedRefreshingNotification(for: result, delay: 0)
+        self.scheduleFinishedRefreshingNotification(for: result)
         
         self.managedObjectContext.perform {
             self.stopListeningForRunningApps()
@@ -127,29 +127,21 @@ class BackgroundRefreshAppsOperation: ResultOperation<[String: Result<InstalledA
                         Logger.sideload.notice("Skipping refreshing running apps: \(self.runningApplications, privacy: .public)")
                     }
                     
+                    guard !filteredApps.isEmpty else { return self.finish(.failure(RefreshError(.noInstalledApps))) }
                     let group = AppManager.shared.refresh(filteredApps, presentingViewController: nil)
                     self.activeGroup = group
                     group.beginInstallationHandler = { (installedApp) in
                         guard installedApp.bundleIdentifier == StoreApp.altstoreAppID else { return }
                         
-                        // We're starting to install AltStore, which means the app is about to quit.
-                        // So, we schedule a "refresh successful" local notification to be displayed after a delay,
-                        // but if the app is still running, we cancel the notification.
-                        // Then, we schedule another notification and repeat the process.
-                        
-                        // Also since AltServer has already received the app, it can finish installing even if we're no longer running in background.
-                        
-                        if let error = group.context.error
-                        {
-                            self.scheduleFinishedRefreshingNotification(for: .failure(error))
-                        }
-                        else
-                        {
-                            var results = group.results
-                            results[installedApp.bundleIdentifier] = .success(installedApp)
-                            
-                            self.scheduleFinishedRefreshingNotification(for: .success(results))
-                        }
+                        // iOS may terminate us before the server replies. Handoff is not confirmation.
+                        guard self.presentsFinishedNotification else { return }
+                        let content = UNMutableNotificationContent()
+                        content.title = "SpinRefresh"
+                        content.body = spinText("Self-refresh started. Reopen SpinStore to check the expiration date.",
+                                                "Rozpoczęto odnawianie SpinStore. Otwórz aplikację i sprawdź datę wygaśnięcia.")
+                        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 8, repeats: false)
+                        let request = UNNotificationRequest(identifier: self.refreshIdentifier, content: content, trigger: trigger)
+                        UNUserNotificationCenter.current().add(request)
                     }
                     group.completionHandler = { (results) in
                         self.finish(.success(results))
@@ -199,7 +191,7 @@ private extension BackgroundRefreshAppsOperation
         self.runningApplications.insert(appID)
     }
     
-    func scheduleFinishedRefreshingNotification(for result: Result<[String: Result<InstalledApp, Error>], Error>, delay: TimeInterval = 5)
+    func scheduleFinishedRefreshingNotification(for result: Result<[String: Result<InstalledApp, Error>], Error>)
     {
         func scheduleFinishedRefreshingNotification()
         {
@@ -221,7 +213,7 @@ private extension BackgroundRefreshAppsOperation
                 }
                 
                 content.title = NSLocalizedString("Refreshed Apps", comment: "")
-                content.body = NSLocalizedString("All apps have been refreshed.", comment: "")
+                content.body = spinText("Refreshed apps: ", "Odnowione aplikacje: ") + String(results.count)
             }
             catch is CancellationError
             {
@@ -237,39 +229,21 @@ private extension BackgroundRefreshAppsOperation
             }
             catch
             {
-                Logger.sideload.error("Failed to refresh apps in background. \(error.localizedDescription, privacy: .public)")
+                Logger.sideload.error("Background refresh error code: \((error as NSError).code)")
                 
                 content.title = NSLocalizedString("Failed to Refresh Apps", comment: "")
-                content.body = error.localizedDescription
+                content.body = spinText("Check AltServer and refresh history.", "Sprawdź AltServer i historię odnowień.")
                 
                 shouldPresentAlert = true
             }
             
             if shouldPresentAlert
             {
-                // Using nil if delay == 0 fixes race condition where multiple notifications can appear (or none).
-                let trigger = delay == 0 ? nil : UNTimeIntervalNotificationTrigger(timeInterval: delay + 1, repeats: false)
-                
-                let request = UNNotificationRequest(identifier: self.refreshIdentifier, content: content, trigger: trigger)
+                let request = UNNotificationRequest(identifier: self.refreshIdentifier, content: content, trigger: nil)
                 UNUserNotificationCenter.current().add(request)
-                
-                if delay > 0
-                {
-                    DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
-                        UNUserNotificationCenter.current().getPendingNotificationRequests() { (requests) in
-                            // If app is still running at this point, we schedule another notification with same identifier.
-                            // This prevents the currently scheduled notification from displaying, and starts another countdown timer.
-                            // First though, make sure there _is_ still a pending request, otherwise it's been cancelled
-                            // and we should stop polling.
-                            guard requests.contains(where: { $0.identifier == self.refreshIdentifier }) else { return }
-                            
-                            scheduleFinishedRefreshingNotification()
-                        }
-                    }
-                }
             }
         }
-        
+
         if self.presentsFinishedNotification
         {
             scheduleFinishedRefreshingNotification()

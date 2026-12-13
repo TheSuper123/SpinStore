@@ -585,6 +585,14 @@ private extension MyAppsViewController
     {
         let group = AppManager.shared.refresh(installedApps, presentingViewController: self, group: self.refreshGroup)
         group.completionHandler = { (results) in
+            if !results.isEmpty {
+                DatabaseManager.shared.persistentContainer.performBackgroundTask { context in
+                    _ = RefreshAttempt(identifier: "manual-" + UUID().uuidString,
+                                       result: .success(results), context: context)
+                    do { try context.save() }
+                    catch { NSLog("SpinRefresh history save failed (%ld)", (error as NSError).code) }
+                }
+            }
             DispatchQueue.main.async {
                 let failures = results.compactMapValues { (result) -> Error? in
                     switch result

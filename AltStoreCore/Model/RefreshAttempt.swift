@@ -45,7 +45,9 @@ public class RefreshAttempt: NSManagedObject, Fetchable
         catch
         {
             self.isSuccess = false
-            self.errorDescription = error.localizedDescription
+            // Preserve a diagnostic code without persisting server responses or URLs.
+            let failure = error as NSError
+            self.errorDescription = "\(failure.domain) (\(failure.code))"
         }
     }
 }
