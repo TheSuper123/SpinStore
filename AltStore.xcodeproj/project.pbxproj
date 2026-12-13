@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D10BAAAB11C2000000000003 /* TVPairCore in Frameworks */ = {isa = PBXBuildFile; productRef = D10BAAAB11C2000000000002; };
 		ABCD1234ABCD1234ABCD0007 /* SpinSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0006 /* SpinSettings.swift */; };
 		ABCD1234ABCD1234ABCD0005 /* SpinRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0004 /* SpinRefresh.swift */; };
 		ABCD1234ABCD1234ABCD0003 /* SpinPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0002 /* SpinPolicy.swift */; };
@@ -484,6 +485,10 @@
 		D5FD4EC92A9530C00097BEE8 /* AppSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5FD4EC82A9530C00097BEE8 /* AppSnapshot.swift */; };
 		D5FD4ECB2A9532960097BEE8 /* DatabaseManager+Async.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5FD4ECA2A9532960097BEE8 /* DatabaseManager+Async.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		D10BAAAB11C2000000000001 /* TVPairCore */ = {isa = XCLocalSwiftPackageReference; relativePath = Packages/TVPairCore; };
+/* End XCLocalSwiftPackageReference section */
 
 /* Begin PBXContainerItemProxy section */
 		BF4588442298D48B00BD7491 /* PBXContainerItemProxy */ = {
@@ -1190,6 +1195,7 @@
 				BF088D332501A4FF008082D9 /* OpenSSL.xcframework in Frameworks */,
 				D533E8BC2727BBEE00A9B5DD /* libfragmentzip.a in Frameworks */,
 				BF66EE852501AE50007EE018 /* AltStoreCore.framework in Frameworks */,
+				D10BAAAB11C2000000000003 /* TVPairCore in Frameworks */,
 				2A77E3D272F3D92436FAC272 /* Pods_AltStore.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2589,6 +2595,7 @@
 				BF989176250AABF4002ACF50 /* PBXTargetDependency */,
 			);
 			name = AltStore;
+			packageProductDependencies = (D10BAAAB11C2000000000002,);
 			productName = AltStore;
 			productReference = BFD2476A2284B9A500981D42 /* AltStore.app */;
 			productType = "com.apple.product-type.application";
@@ -2732,6 +2739,7 @@
 			);
 			mainGroup = BFD247612284B9A500981D42;
 			packageReferences = (
+				D10BAAAB11C2000000000001 /* TVPairCore */,
 				D58D5F2C26DFE68E00E55E38 /* XCRemoteSwiftPackageReference "LaunchAtLogin" */,
 				D5FB7A2C2AA2859400EF863D /* XCRemoteSwiftPackageReference "swift-argument-parser" */,
 			);
@@ -4500,6 +4508,7 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		D10BAAAB11C2000000000002 /* TVPairCore */ = {isa = XCSwiftPackageProductDependency; package = D10BAAAB11C2000000000001; productName = TVPairCore; };
 		BF088D0E25019ABA008082D9 /* AltSign-Static */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = "AltSign-Static";

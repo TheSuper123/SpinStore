@@ -11,9 +11,9 @@
 		<string>group.com.marcel.spinstore</string>
 	</array>
 	<key>ALTDeviceID</key>
-	<string>00008120-001270DA119B401E</string>
+	<string>$(SPIN_ALTDEVICEID)</string>
 	<key>ALTServerID</key>
-	<string>1F7D5B55-79CE-4546-A029-D4DDC4AF3B6D</string>
+	<string>$(SPIN_ALTSERVERID)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDocumentTypes</key>
@@ -106,9 +106,13 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_altserver._tcp</string>
+		<string>_remotepairing._tcp</string>
+		<string>_remotepairing-manual-pairing._tcp</string>
+		<string>_airplay._tcp</string>
+		<string>_companion-link._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>SpinStore uses the local network to find and communicate with AltServer.</string>
+	<string>SpinStore uses the local network to find and communicate with AltServer and nearby Apple TVs.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>RefreshAllIntent</string>

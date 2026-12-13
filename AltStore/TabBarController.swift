@@ -13,16 +13,17 @@ extension TabBarController
 {
     private enum Tab: Int, CaseIterable
     {
-        case news
-        case sources
         case browse
+        case sources
         case myApps
+        case devices
         case settings
     }
 }
 
 class TabBarController: UITabBarController
 {
+    private(set) var newsController: UIViewController?
     private var initialSegue: (identifier: String, sender: Any?)?
     
     private var _viewDidAppear = false
@@ -43,6 +44,17 @@ class TabBarController: UITabBarController
     {
         super.viewDidLoad()
         
+        guard let original = viewControllers, original.count == 5 else { return }
+        newsController = original[0]
+        let devices = UINavigationController(rootViewController: SpinDevices(style: .insetGrouped))
+        devices.tabBarItem = UITabBarItem(title: spinText("Devices", "Urządzenia"), image: UIImage(systemName: "tv"), tag: 3)
+        viewControllers = [original[2], original[1], original[3], devices, original[4]]
+        for (controller, label) in zip(viewControllers ?? [], [spinText("Browse", "Przeglądaj"),
+            spinText("Sources", "Źródła"), spinText("My Apps", "Aplikacje"),
+            spinText("Devices", "Urządzenia"), spinText("Settings", "Ustawienia")]) {
+            controller.tabBarItem.title = label
+        }
+        selectedIndex = Tab.browse.rawValue
         let browseNavigationController = self.viewControllers![Tab.browse.rawValue] as! UINavigationController
         browseNavigationController.tabBarItem.image = UIImage(systemName: "bag")
         
