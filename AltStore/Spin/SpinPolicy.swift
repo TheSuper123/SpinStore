@@ -48,19 +48,25 @@ func spinText(_ english: String, _ polish: String) -> String {
 enum SpinImport {
     // All changes are confined to the unpacked scratch copy.
     static func checked(_ url: URL, inside directory: URL) throws -> URL {
-        let root = directory.standardizedFileURL
-        let target = url.standardizedFileURL
-        guard target.path.hasPrefix(root.path + "/") else { throw CocoaError(.fileWriteNoPermission) }
-        // Resolving a non-existent leaf can leave a symbolic parent unresolved.
-        var current = root
-        for component in target.pathComponents.dropFirst(root.pathComponents.count) {
+        // Standardization can change /private/var aliases differently for existing and
+        // missing files on Apple platforms. Walk the original components from a fixed root.
+        let prefix = directory.pathComponents
+        let path = url.pathComponents
+        guard directory.isFileURL, url.isFileURL, path.count > prefix.count, path.starts(with: prefix)
+        else { throw ImportError.outsideBundle }
+        var current = directory
+        for component in path.dropFirst(prefix.count) {
+            guard ![".", "..", ""].contains(component), !component.contains("/"),
+                  !component.utf8.contains(0) else { throw ImportError.outsideBundle }
             current.appendPathComponent(component)
             if (try? FileManager.default.destinationOfSymbolicLink(atPath: current.path)) != nil {
-                throw CocoaError(.fileWriteNoPermission)
+                throw ImportError.symbolicLink
             }
         }
-        return target
+        return current
     }
+
+    enum ImportError: Error { case outsideBundle, symbolicLink }
 
     static func edit(bundle: URL, name: String, identifier: String, removing: Set<String>) throws {
         guard !name.isEmpty, name.count <= 80, name.rangeOfCharacter(from: .controlCharacters) == nil,
@@ -84,10 +90,9 @@ enum SpinImport {
         let plugins = try checked(bundle.appendingPathComponent("PlugIns"), inside: bundle)
         let fm = FileManager.default
         if fm.fileExists(atPath: plugins.path) {
-            for plugin in try fm.contentsOfDirectory(at: plugins, includingPropertiesForKeys: nil) where plugin.pathExtension == "appex" {
-                let folder = try checked(plugin, inside: plugins)
-                guard folder.path == plugin.path else { throw CocoaError(.fileWriteNoPermission) }
-                if removing.contains(plugin.lastPathComponent) {
+            for entry in try fm.contentsOfDirectory(atPath: plugins.path) where entry.hasSuffix(".appex") {
+                let folder = try checked(plugins.appendingPathComponent(entry), inside: plugins)
+                if removing.contains(entry) {
                     try fm.removeItem(at: folder)
                 } else if identifier != old {
                     let file = folder.appendingPathComponent("Info.plist")

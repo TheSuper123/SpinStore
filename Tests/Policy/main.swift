@@ -39,7 +39,14 @@ func testEditing() throws {
         let data = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id], format: .xml, options: 0)
         try data.write(to: dir.appendingPathComponent("Info.plist"))
     }
+    let metadata = app.appendingPathComponent("SC_Info")
+    try fm.createDirectory(at: metadata, withIntermediateDirectories: true)
+    let manifest = metadata.appendingPathComponent("Manifest.plist")
+    let paths = ["PlugIns/Remove.appex/a", "PlugIns/Keep.appex/b"]
+    try PropertyListEncoder().encode(["SinfReplicationPaths": paths]).write(to: manifest)
     try SpinImport.edit(bundle: app, name: "Sample", identifier: "org.renamed", removing: ["Remove.appex"])
+    let output = try PropertyListDecoder().decode([String: [String]].self, from: Data(contentsOf: manifest))
+    precondition(output["SinfReplicationPaths"] == [paths[1]])
     precondition(!fm.fileExists(atPath: app.appendingPathComponent("PlugIns/Remove.appex").path))
     for (file, id) in [("Info.plist", "org.renamed"), ("PlugIns/Keep.appex/Info.plist", "org.renamed.widget")] {
         let data = try Data(contentsOf: app.appendingPathComponent(file))
@@ -53,7 +60,7 @@ func testEditing() throws {
         do {
             _ = try SpinImport.checked(app.appendingPathComponent(path), inside: app)
             fatalError("Escaped app directory")
-        } catch is CocoaError {}
+        } catch is SpinImport.ImportError {}
     }
 }
 do { try testEditing() }
