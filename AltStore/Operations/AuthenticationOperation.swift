@@ -492,7 +492,7 @@ private extension AuthenticationOperation
     {
         func requestCertificate()
         {
-            let machineName = "AltStore - " + UIDevice.current.name
+            let machineName = "SpinStore"
             ALTAppleAPI.shared.addCertificate(machineName: machineName, to: team, session: session) { (certificate, error) in
                 do
                 {
@@ -520,22 +520,6 @@ private extension AuthenticationOperation
                 catch
                 {
                     completionHandler(.failure(error))
-                }
-            }
-        }
-        
-        func replaceCertificate(from certificates: [ALTCertificate])
-        {
-            guard let certificate = certificates.first(where: { $0.machineName?.starts(with: "AltStore") == true }) ?? certificates.first else { return completionHandler(.failure(AuthenticationError(.noCertificate))) }
-            
-            ALTAppleAPI.shared.revoke(certificate, for: team, session: session) { (success, error) in
-                if let error = error, !success
-                {
-                    completionHandler(.failure(error))
-                }
-                else
-                {
-                    requestCertificate()
                 }
             }
         }
@@ -576,16 +560,10 @@ private extension AuthenticationOperation
                     localCertificate.machineIdentifier = machineIdentifier
                     completionHandler(.success(localCertificate))
                 }
-                else if certificates.isEmpty
-                {
-                    // No certificates, so request a new one.
-                    requestCertificate()
-                }
                 else
                 {
-                    // We don't have private keys for any of the certificates,
-                    // so we need to revoke one and create a new one.
-                    replaceCertificate(from: certificates)
+                    // Let Apple enforce the team limit. Never invalidate another device's certificate.
+                    requestCertificate()
                 }
             }
             catch

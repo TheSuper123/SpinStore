@@ -60,7 +60,7 @@ struct JITError: ALTLocalizedError
         switch self.code
         {
         case .processNotRunning: return NSLocalizedString("Make sure the app is running in the foreground on your device then try again.", comment: "")
-        case .dependencyNotFound: return NSLocalizedString("Please follow the instructions on the AltStore FAQ to install all required dependencies, then try again.", comment: "")
+        case .dependencyNotFound: return NSLocalizedString("Please follow the instructions on the SpinStore FAQ to install all required dependencies, then try again.", comment: "")
         }
     }
 }

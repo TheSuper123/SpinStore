@@ -14,14 +14,7 @@ import AltSign
 
 public extension StoreApp
 {
-    #if ALPHA
-    static let altstoreAppID = "com.rileytestut.AltStore.Alpha"
-    #elseif BETA
-    static let altstoreAppID = "com.rileytestut.AltStore.Beta"
-    #else
-    static let altstoreAppID = "com.rileytestut.AltStore"
-    #endif
-    
+    static let altstoreAppID = "com.marcel.spinstore"
     static let dolphinAppID = "me.oatmealdome.dolphinios-njb"
 }
 
@@ -541,10 +534,10 @@ public extension StoreApp
     class func makeAltStoreApp(version: String, buildVersion: String?, in context: NSManagedObjectContext) -> StoreApp
     {
         let app = StoreApp(context: context)
-        app.name = "AltStore"
+        app.name = "SpinStore"
         app.bundleIdentifier = StoreApp.altstoreAppID
-        app.developerName = "Riley Testut"
-        app.localizedDescription = "AltStore is an alternative App Store."
+        app.developerName = "SpinStore contributors"
+        app.localizedDescription = "SpinStore — Install once. Stay signed."
         app.iconURL = URL(string: "https://user-images.githubusercontent.com/705880/63392210-540c5980-c37b-11e9-968c-8742fc68ab2e.png")!
         app.screenshotURLs = []
         app.sourceIdentifier = Source.altStoreIdentifier
@@ -552,7 +545,7 @@ public extension StoreApp
         let appVersion = AppVersion.makeAppVersion(version: version,
                                                    buildVersion: buildVersion,
                                                    date: Date(),
-                                                   downloadURL: URL(string: "http://rileytestut.com")!,
+                                                   downloadURL: URL(string: "https://github.com/TheSuper123/SpinStore/releases")!,
                                                    size: 0,
                                                    appBundleID: app.bundleIdentifier,
                                                    sourceID: Source.altStoreIdentifier,

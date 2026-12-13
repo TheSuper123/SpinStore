@@ -45,7 +45,7 @@ public class Keychain
 {
     public static let shared = Keychain()
     
-    fileprivate let keychain = KeychainAccess.Keychain(service: "com.rileytestut.AltStore").accessibility(.afterFirstUnlock).synchronizable(true)
+    fileprivate let keychain = KeychainAccess.Keychain(service: "com.marcel.spinstore").accessibility(.afterFirstUnlockThisDeviceOnly).synchronizable(false)
     
     @KeychainItem(key: "appleIDEmailAddress")
     public var appleIDEmailAddress: String?
