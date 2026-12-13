@@ -182,9 +182,14 @@ enum SpinTVPolicy {
     }
 }
 
-enum SpinAutomation {
-    static func shortcut(enabled: Bool, local: Bool, connected: Bool) -> URL? {
-        guard enabled, local, !connected else { return nil }
-        return URL(string: "shortcuts://run-shortcut?name=SpinTunnel")
+struct SpinReleaseVersion: Comparable {
+    static let current = SpinReleaseVersion("1.0.0-beta.2")!
+    private let parts: [Int]
+    init?(_ tag: String) {
+        guard tag.range(of: #"^v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-beta\.[1-9][0-9]{0,5})?$"#, options: .regularExpression) != nil,
+              tag.last?.isNumber == true else { return nil }
+        let components = tag.trimmingCharacters(in: CharacterSet(charactersIn: "v")).components(separatedBy: "-beta.")
+        parts = components[0].split(separator: ".").compactMap { Int($0) } + [components.count == 2 ? Int(components[1])! : Int.max]
     }
+    static func < (lhs: Self, rhs: Self) -> Bool { lhs.parts.lexicographicallyPrecedes(rhs.parts) }
 }

@@ -149,16 +149,14 @@ do {
 }
 print("SpinConnect profile policy checks passed")
 
-for enabled in [false,true] {
-    for local in [false,true] {
-        for connected in [false,true] {
-            let action = SpinAutomation.shortcut(enabled: enabled, local: local, connected: connected)
-            precondition((action != nil) == (enabled && local && !connected))
-            if let action { precondition(action.scheme == "shortcuts" && action.host == "run-shortcut") }
-        }
-    }
+precondition(SpinReleaseVersion("v1.0.0-beta.1")! < .current)
+precondition(SpinReleaseVersion("v1.0.0-beta.10")! > .current)
+precondition(SpinReleaseVersion("1.0.0")! > .current)
+precondition(SpinReleaseVersion("1.0.1-beta.1")! > SpinReleaseVersion("1.0.0")!)
+for invalid in ["v1.0.0-beta.0", "v1.0.0-beta.2/other", "1.0.0\n", "v1.0.0-rc.3"] {
+    precondition(SpinReleaseVersion(invalid) == nil)
 }
-print("SpinTunnel shortcut routing passed")
+print("SpinStore release ordering passed")
 
 var tcp = Data(count: 40)
 tcp[0] = 0x45

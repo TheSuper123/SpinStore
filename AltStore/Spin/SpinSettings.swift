@@ -4,6 +4,8 @@ import AltStoreCore
 import BackgroundTasks
 import LocalAuthentication
 import AltSign
+import UserNotifications
+import CryptoKit
 
 enum SpinUpdates {
     static let releases = URL(string: "https://github.com/TheSuper123/SpinStore/releases")!
@@ -12,13 +14,22 @@ enum SpinUpdates {
         let draft: Bool
         let body: String?
         let prerelease: Bool
+        let assets: [Asset]
+        struct Asset: Decodable {
+            let name: String
+            let digest: String?
+            let browser_download_url: String
+        }
+        var artifact: Asset? {
+            assets.first { $0.name == "SpinStore.ipa" && $0.browser_download_url == SpinUpdates.releases.absoluteString + "/download/" + tag_name + "/SpinStore.ipa" }
+        }
     }
 
     static func checkIfDue() {
         let defaults = UserDefaults.standard
         guard defaults.bool(forKey: "spin.checkUpdates"),
               (defaults.object(forKey: "spin.lastCheck") as? Date ?? .distantPast).timeIntervalSinceNow < -86400 else { return }
-        let url = URL(string: "https://api.github.com/repos/TheSuper123/SpinStore/releases/latest")!
+        let url = URL(string: "https://api.github.com/repos/TheSuper123/SpinStore/releases?per_page=30")!
         let configuration = URLSessionConfiguration.ephemeral
         configuration.allowsCellularAccess = SpinPreferences.current.cellularDownloads
         let session = URLSession(configuration: configuration)
@@ -31,11 +42,25 @@ enum SpinUpdates {
                 defaults.set(Date(), forKey: "spin.lastCheck")
                 return
             }
-            guard http.statusCode == 200, let data = data,
-                  let release = try? Foundation.JSONDecoder().decode(Release.self, from: data),
-                  !release.draft, !release.prerelease,
-                  release.tag_name.range(of: "^v?[0-9]+[.][0-9]+[.][0-9]+$", options: .regularExpression) != nil else { return }
-            let version = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
+            guard http.statusCode == 200, let data,
+                  let list = try? Foundation.JSONDecoder().decode([Release].self, from: data) else { return }
+            let valid = list.compactMap { release -> (SpinReleaseVersion, Release)? in
+                guard !release.draft, let number = SpinReleaseVersion(release.tag_name),
+                      release.prerelease == release.tag_name.contains("-beta."), release.artifact != nil else { return nil }
+                return (number, release)
+            }
+            guard let (number, release) = valid.max(by: { $0.0 < $1.0 }) else { return }
+            let version = release.tag_name
+            if number > .current, defaults.string(forKey: "spin.notified") != version {
+                let content = UNMutableNotificationContent()
+                content.title = "SpinStore " + version
+                content.body = spinText("A new build is available. See Settings for release notes.", "Nowa wersja jest dostępna. Zobacz zmiany w ustawieniach.")
+                let request = UNNotificationRequest(identifier: "spin.release", content: content, trigger: nil)
+                UNUserNotificationCenter.current().add(request) { error in
+                    if error == nil { defaults.set(version, forKey: "spin.notified") }
+                }
+            }
+            defaults.set(release.artifact?.digest, forKey: "spin.digest")
             defaults.set(version, forKey: "spin.latest")
             defaults.set(release.body.map { String($0.prefix(4000)) }, forKey: "spin.notes")
             defaults.set(Date(), forKey: "spin.lastCheck")
@@ -143,8 +168,8 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
         case .releases:
             cell.textLabel?.text = "GitHub Releases"
             if let latest = defaults.string(forKey: "spin.latest"),
-               let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                cell.detailTextLabel?.text = current.compare(latest, options: .numeric) == .orderedAscending
+               let version = SpinReleaseVersion(latest) {
+                cell.detailTextLabel?.text = version > .current
                     ? spinText("Available", "Dostępna wersja") + " " + latest : spinText("Up to date", "Wersja aktualna")
             }
         case .exportSettings: cell.textLabel?.text = spinText("Export JSON", "Eksportuj JSON")
@@ -273,6 +298,12 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
                 return
             }
             let alert = UIAlertController(title: "SpinStore " + (defaults.string(forKey: "spin.latest") ?? ""), message: notes, preferredStyle: .alert)
+            if let tag = defaults.string(forKey: "spin.latest"), SpinReleaseVersion(tag) != nil,
+               let digest = defaults.string(forKey: "spin.digest"), digest.hasPrefix("sha256:"), digest.count == 71 {
+                alert.addAction(UIAlertAction(title: spinText("Download and check SHA-256", "Pobierz i sprawdź SHA-256"), style: .default) { _ in
+                    self.verifyArtifact(tag: tag, digest: digest)
+                })
+            }
             alert.addAction(UIAlertAction(title: "GitHub Releases", style: .default) { _ in UIApplication.shared.open(SpinUpdates.releases) })
             alert.addAction(UIAlertAction(title: spinText("Close", "Zamknij"), style: .cancel))
             present(alert, animated: true)
@@ -387,5 +418,28 @@ private extension SpinSettings {
 extension SpinSettings {
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         if controller === certificatePicker { clearExport() }
+    }
+}
+
+private extension SpinSettings {
+    func verifyArtifact(tag: String, digest: String) {
+        let url = SpinUpdates.releases.appendingPathComponent("download").appendingPathComponent(tag).appendingPathComponent("SpinStore.ipa")
+        SpinDownloads.session.downloadTask(with: url) { file, response, error in
+            var verified = false
+            if error == nil, let file, let http = response as? HTTPURLResponse, http.statusCode == 200,
+               let host = http.url?.host, ["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"].contains(host),
+               let bytes = try? Data(contentsOf: file, options: .mappedIfSafe) {
+                let actual = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+                verified = digest == "sha256:" + actual
+            }
+            let message = verified
+                ? spinText("SHA-256 matches GitHub. Verify provenance separately before signing. No installation was attempted.", "SHA-256 zgadza się z GitHubem. Przed podpisaniem zweryfikuj osobno pochodzenie. Nie rozpoczęto instalacji.")
+                : spinText("Download or SHA-256 verification failed.", "Pobieranie lub weryfikacja SHA-256 nie powiodły się.")
+            DispatchQueue.main.async {
+                let alert = UIAlertController(title: tag, message: message, preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "OK", style: .default))
+                self.present(alert, animated: true)
+            }
+        }.resume()
     }
 }
