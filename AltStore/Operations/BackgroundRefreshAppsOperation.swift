@@ -212,6 +212,7 @@ private extension BackgroundRefreshAppsOperation
                     throw error
                 }
                 
+                guard results.count == self.installedApps.count else { throw SpinPartialRefresh() }
                 content.title = NSLocalizedString("Refreshed Apps", comment: "")
                 content.body = spinText("Refreshed apps: ", "Odnowione aplikacje: ") + String(results.count)
             }
@@ -232,7 +233,15 @@ private extension BackgroundRefreshAppsOperation
                 Logger.sideload.error("Background refresh error code: \((error as NSError).code)")
                 
                 content.title = NSLocalizedString("Failed to Refresh Apps", comment: "")
-                content.body = spinText("Check AltServer and refresh history.", "Sprawdź AltServer i historię odnowień.")
+                if let failure = error as? SpinServiceError {
+                    content.body = failure.localizedDescription
+                } else if let failure = error as? SpinDeviceFailure {
+                    content.body = failure.localizedDescription
+                } else if error is SpinPartialRefresh {
+                    content.body = spinText("Some apps were skipped. Close running apps and retry.", "Pominięto część aplikacji. Zamknij je i ponów próbę.")
+                } else {
+                    content.body = spinText("Check the connection and refresh history.", "Sprawdź połączenie i historię odnowień.")
+                }
                 
                 shouldPresentAlert = true
             }
@@ -264,3 +273,5 @@ private extension BackgroundRefreshAppsOperation
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [self.refreshIdentifier])
     }
 }
+
+private struct SpinPartialRefresh: Error {}

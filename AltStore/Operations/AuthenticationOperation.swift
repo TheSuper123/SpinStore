@@ -204,7 +204,7 @@ class AuthenticationOperation: ResultOperation<(ALTTeam, ALTCertificate, ALTAppl
         
         switch result
         {
-        case .failure(let error): Logger.sideload.error("Failed to authenticate account. \(error.localizedDescription, privacy: .public)")
+        case .failure(let error): Logger.sideload.error("Authentication failed (code \((error as NSError).code)).")
         case .success((let team, _, _)): Logger.sideload.notice("Authenticated account for team \(team.identifier, privacy: .public).")
         }
         

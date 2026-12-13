@@ -61,17 +61,25 @@ final class SpinRefresh {
                 let context = DatabaseManager.shared.viewContext
                 let policy = SpinPolicy(days: SpinPreferences.current.days)
                 let now = Date()
-                let due = InstalledApp.fetchAppsForRefreshingAll(in: context).filter {
+                var due = InstalledApp.fetchAppsForRefreshingAll(in: context).filter {
                     $0.isActive && policy.due(refreshed: $0.refreshedDate, expires: $0.expirationDate, now: now)
                         && AppManager.shared.refreshProgress(for: $0) == nil
                 }
                 guard self.enabled, !due.isEmpty else { return self.finish(id, success: true) }
+                // Prefer the store in local mode when a profile-only refresh is expected.
+                // A reinstall may terminate this process and should remain last.
+                if self.defaults.bool(forKey: "spin.local"),
+                   let index = due.firstIndex(where: { $0.bundleIdentifier == StoreApp.altstoreAppID && !$0.needsResign }) {
+                    let store = due.remove(at: index)
+                    due.insert(store, at: 0)
+                }
+                let requested = due.count
                 self.operation = AppManager.shared.backgroundRefresh(due) { result in
                     let success: Bool
                     switch result {
                     case .failure: success = false
                     case .success(let results):
-                        success = results.count == due.count && results.values.allSatisfy {
+                        success = results.count == requested && results.values.allSatisfy {
                             if case .success = $0 { return true }
                             return false
                         }

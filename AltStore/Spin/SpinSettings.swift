@@ -10,6 +10,7 @@ enum SpinUpdates {
     private struct Release: Decodable {
         let tag_name: String
         let draft: Bool
+        let body: String?
         let prerelease: Bool
     }
 
@@ -26,6 +27,7 @@ enum SpinUpdates {
             guard let http = response as? HTTPURLResponse, http.url == url else { return }
             if http.statusCode == 404 {
                 defaults.removeObject(forKey: "spin.latest")
+                defaults.removeObject(forKey: "spin.notes")
                 defaults.set(Date(), forKey: "spin.lastCheck")
                 return
             }
@@ -35,6 +37,7 @@ enum SpinUpdates {
                   release.tag_name.range(of: "^v?[0-9]+[.][0-9]+[.][0-9]+$", options: .regularExpression) != nil else { return }
             let version = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
             defaults.set(version, forKey: "spin.latest")
+            defaults.set(release.body.map { String($0.prefix(4000)) }, forKey: "spin.notes")
             defaults.set(Date(), forKey: "spin.lastCheck")
             DispatchQueue.main.async { NotificationCenter.default.post(name: .spinVersion, object: nil) }
         }.resume()
@@ -230,7 +233,15 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
         case .news:
             if let news = (tabBarController as? TabBarController)?.newsController { present(news, animated: true) }
         case .about: UIApplication.shared.open(URL(string: "https://github.com/TheSuper123/SpinStore")!)
-        case .releases: UIApplication.shared.open(SpinUpdates.releases)
+        case .releases:
+            guard let notes = defaults.string(forKey: "spin.notes"), !notes.isEmpty else {
+                UIApplication.shared.open(SpinUpdates.releases)
+                return
+            }
+            let alert = UIAlertController(title: "SpinStore " + (defaults.string(forKey: "spin.latest") ?? ""), message: notes, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "GitHub Releases", style: .default) { _ in UIApplication.shared.open(SpinUpdates.releases) })
+            alert.addAction(UIAlertAction(title: spinText("Close", "Zamknij"), style: .cancel))
+            present(alert, animated: true)
         case .exportSettings:
             do {
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("SpinStore.json")
