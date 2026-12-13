@@ -26,6 +26,10 @@ for suffix in ["", ".widget"]:
 require(project.count("MARKETING_VERSION = 1.0.0;") == 4, "Version mismatch")
 for source in Path("AltStore/Spin").glob("*.swift"):
     require(project.count(f"/* {source.name} in Sources */") == 2, str(source))
+require("Packages/IDevice" in project, "IDevice package missing")
+require("f57f1a7625f40c20bc74d99a85211b8b7f2e7219dc181df212af2d3851c47d14"
+        in Path("Packages/IDevice/Package.swift").read_text(), "Review updated IDevice checksum")
+require(info.get("NSFaceIDUsageDescription"), "Missing owner authentication purpose")
 require(Path("Pods/Manifest.lock").read_bytes() == Path("Podfile.lock").read_bytes(), "Pod lock mismatch")
 require("AppCenter" not in Path("Pods/Pods.xcodeproj/project.pbxproj").read_text(), "Telemetry SDK")
 for ref in ElementTree.parse("AltStore.xcworkspace/contents.xcworkspacedata").iter("FileRef"):
@@ -37,7 +41,7 @@ for image in json.loads((icon / "Contents.json").read_text())["images"]:
     require((icon / image["filename"]).is_file(), "Missing icon")
 for name in subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0"):
     path = Path(name)
-    require(path.suffix.lower() not in {".p12", ".p8", ".mobileprovision", ".key"}, "Signing material " + name)
+    require(path.suffix.lower() not in {".p12", ".p8", ".mobileprovision", ".key", ".pfx", ".mobiledevicepairing", ".pairingfile"}, "Signing material " + name)
     if path.suffix in {".swift", ".m", ".mm", ".plist", ".xcconfig"} and not name.startswith("Pods/"):
         data = path.read_bytes()
         require(not re.search(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", data), "Private key " + name)
