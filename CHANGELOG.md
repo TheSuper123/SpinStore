@@ -1,4 +1,14 @@
-# SpinStore 1.0.0 (unreleased)
+# SpinStore v1.0.0-beta.1
+
+Unsigned experimental iOS build. Requires valid Apple signing. Physical iPhone, iPad and Apple TV tests are pending. Read HARDWARE-TESTS.md before installation.
+
+- Optional Refresh All handoff to a user-configured SpinTunnel shortcut. No bundled VPN or guaranteed cleanup if iOS stops Shortcuts.
+- Validate RP key pairs and read back installed profiles after local renewal.
+- Retry eligible renewals on network recovery. Show embedded and device-reported expiration dates.
+- Optional registration of a paired TV and its App ID. Foreground discovery on other tabs for managed renewals.
+- Verify IPA provenance with GitHub artifact attestations and Scripts/verify-beta.sh.
+
+## Previous development changes
 
 Development builds are unsigned. No stable release has been verified.
 

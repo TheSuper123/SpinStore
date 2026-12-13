@@ -19,10 +19,10 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/Payload"
 cp -R "$app" "$stage/Payload/SpinStore.app"
-cp CHANGELOG.md "$out/"
+cp CHANGELOG.md PROGRESS.md HARDWARE-TESTS.md "$out/"
 (cd "$stage" && zip -qry SpinStore.ipa Payload)
 mv "$stage/SpinStore.ipa" "$out/"
 cd "$out"
 unzip -tq SpinStore.ipa
-shasum -a 256 SpinStore.ipa CHANGELOG.md > SHA256SUMS.txt
+shasum -a 256 SpinStore.ipa CHANGELOG.md PROGRESS.md HARDWARE-TESTS.md > SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt

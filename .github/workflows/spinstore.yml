@@ -78,3 +78,39 @@ jobs:
           name: SpinStore-unsigned
           path: ${{ runner.temp }}/unsigned
           if-no-files-found: error
+
+  beta:
+    needs: [checks, simulator, unsigned]
+    if: github.event_name == 'push' && github.repository == 'TheSuper123/SpinStore' && github.ref == 'refs/heads/development/spinstore' && startsWith(github.event.head_commit.message, '[beta.1] ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: SpinStore-unsigned
+          path: candidate
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with:
+          subject-path: candidate/SpinStore.ipa
+      - name: Verify provenance and publish experimental beta only from the branch tip
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for delay in 1 5 15 30; do
+            sleep "$delay"
+            if ../Scripts/verify-beta.sh "$GITHUB_SHA"; then verified=yes; break; fi
+          done
+          test "${verified:-no}" = yes
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/development/spinstore" --jq .object.sha)" = "$GITHUB_SHA"
+          test -z "$(git ls-remote --tags origin refs/tags/v1.0.0-beta.1)"
+          gh release create v1.0.0-beta.1 --target "$GITHUB_SHA" --prerelease \
+            --title "SpinStore 1.0.0 beta 1 — unsigned, hardware testing required" \
+            --notes-file CHANGELOG.md SpinStore.ipa SHA256SUMS.txt CHANGELOG.md PROGRESS.md HARDWARE-TESTS.md

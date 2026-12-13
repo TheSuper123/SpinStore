@@ -21,7 +21,7 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | Wykrywanie LAN, PIN, wiele urządzeń, usuwanie i Keychain | Experimental | Bez testu na Apple TV |
 | Walidacja pliku MuTube | Tested | Linux, syntetyczny Mach-O arm64, błędna platforma i obcięte dane |
 | Instalacja podpisanego IPA tvOS | Experimental | Weryfikacja sparowania, prywatny IPv4, IDevice. Bez testu urządzenia |
-| Profil tvOS, podpisanie i odnowienie | Experimental | Istniejący App ID, zarejestrowany TV, bez rozszerzeń. Odnowienie przy wykryciu w Devices. Brak testu usług Apple i sprzętu |
+| Profil tvOS, podpisanie i odnowienie | Experimental | Opcjonalna jawna rejestracja App ID i TV, bez rozszerzeń. Odnowienie przy wykryciu na dowolnej karcie aktywnej aplikacji. Brak testu usług Apple i sprzętu |
 | Transport OnDeviceClient i Anisette v3 | Experimental | iOS 17+, import RP, serwer wybrany przez użytkownika. Bez testu logowania, instalacji, odnowienia |
 | Parowanie RP iOS w samej aplikacji | Not implemented | Potrzebny plik z zaufanego narzędzia. Classic używa nowszego protokołu AltServer |
 | Test gotowości SpinTunnel w Skrótach | Experimental | Interfejs i połączenie TCP, bez potwierdzenia na urządzeniu |
@@ -38,7 +38,7 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | LiveContainer | Experimental | Eksport P12 z hasłem po uwierzytelnieniu. Bez testu importu, JIT i JIT-less |
 | JSON preferencji bez sekretów | Tested | Lista pól i odrzucanie niepoprawnego interwału. Interfejs Plików nieprzetestowany |
 | Sprawdzanie aktualizacji GitHub | Implemented | Opcjonalne metadane i tekst zmian |
-| Automatyczne pobranie, weryfikacja i aktualizacja samego SpinStore | Not implemented | Brak zweryfikowanego kanału aktualizacji |
+| Automatyczne pobranie, weryfikacja i aktualizacja samego SpinStore | Not implemented | Weryfikacja pochodzenia IPA w CI i skrypcie zewnętrznym. Brak automatycznej instalacji w aplikacji |
 | Keychain, HTTPS, brak telemetrii i automatycznej revokacji | Experimental | Kontrole statyczne, brak pełnego audytu zależności i ruchu |
 | CI macOS, jakość, kontrole bezpieczeństwa, testy, artefakty | Implemented | [Kontrole i testy parowania na macOS](https://github.com/TheSuper123/SpinStore/actions/runs/49112242499/job/151074469760) przeszły. Stan kompilacji poniżej |
 | Pakowanie i SHA-256 | Tested | Syntetyczny katalog aplikacji, sprawdzenie archiwum i odrzucenie profilu |
@@ -46,3 +46,14 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | 63 testy AltTests na symulatorze iPhone | Tested | [Wynik xcresult 147557b](https://github.com/TheSuper123/SpinStore/actions/runs/49113036010/job/151076965906) potwierdził 63 zaliczone, 0 błędów, 0 pominiętych. Usunięto błędną kontrolę formatu logu z CI |
 | README, instalacja, licencje, zgłaszanie błędów | Implemented | Dokumenty i szablon GitHub |
 | Stabilne wydanie | Not implemented | Brak publikacji. [Artefakt testowy 147557b](https://github.com/TheSuper123/SpinStore/actions/runs/49113036010/artifacts/16675773279) wymaga podpisania |
+
+## Faza 3
+
+| Obszar | Status | Zakres |
+|---|---|---|
+| Refresh All → skrót SpinTunnel | Experimental | Wymaga ręcznego skonfigurowania skrótu i zgodnej wersji LocalDevVPN. Wynik logiczny i anulowanie operacji po limicie czasu |
+| Sterowanie własnym VPN i awaryjne zamknięcie obcego procesu | Blocked | Brak potwierdzenia uprawnienia NetworkExtension i mechanizmu własności sesji zewnętrznej |
+| SpinRefresh | Experimental | Odczyt Misagent po odnowieniu, diagnostyka dat i ponowienia przy odzyskaniu sieci |
+| Walidacja plików RP | Implemented | Kontrola klucza publicznego Ed25519 przy imporcie |
+| Wydanie beta | Experimental | Wymaga przejścia kontroli, symulatora, kompilacji, weryfikacji pochodzenia i zgodności SHA z gałęzią |
+| Próby na sprzęcie | Not implemented | Scenariusze w HARDWARE-TESTS.md. Brak wyników sprzętowych |
