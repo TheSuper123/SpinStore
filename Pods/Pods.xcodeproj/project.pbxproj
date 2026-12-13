@@ -7,16 +7,6 @@
 	objects = {
 
 /* Begin PBXAggregateTarget section */
-		A3282A5B2437E609EEB85861D7ECE717 /* AppCenter */ = {
-			isa = PBXAggregateTarget;
-			buildConfigurationList = 5242D03FC5C1EAA4F817066052F80607 /* Build configuration list for PBXAggregateTarget "AppCenter" */;
-			buildPhases = (
-				AAD7D4593ED3B713FDA455F0E36487CE /* [CP] Copy XCFrameworks */,
-			);
-			dependencies = (
-			);
-			name = AppCenter;
-		};
 		ED77B4B88587C894E85C361023D67C53 /* Sparkle */ = {
 			isa = PBXAggregateTarget;
 			buildConfigurationList = 2C8D06A2289713323892B3638F08AC0B /* Build configuration list for PBXAggregateTarget "Sparkle" */;
@@ -147,13 +137,6 @@
 			remoteGlobalIDString = ED77B4B88587C894E85C361023D67C53;
 			remoteInfo = Sparkle;
 		};
-		E31AE4CA5D508B98C2CAD87A4E4C2A98 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = BFDFE7DC352907FC980B868725387E98 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = A3282A5B2437E609EEB85861D7ECE717;
-			remoteInfo = AppCenter;
-		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -163,7 +146,6 @@
 		072BFECD9DC2DC9B5F8852E1883381AA /* SUUpdatePermissionResponse.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SUUpdatePermissionResponse.h; path = Sparkle.framework/Versions/B/Headers/SUUpdatePermissionResponse.h; sourceTree = "<group>"; };
 		08219AEBB9664D1DB78B323DDB1B2BEE /* KeychainAccess-dummy.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "KeychainAccess-dummy.m"; sourceTree = "<group>"; };
 		09C0C7EFF829464EB0F7FD63C7428ED9 /* Pods-AltStoreCore-acknowledgements.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "Pods-AltStoreCore-acknowledgements.plist"; sourceTree = "<group>"; };
-		0C5E10FAF2A2D264C8B38764FB4BB6AD /* AppCenter-xcframeworks.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "AppCenter-xcframeworks.sh"; sourceTree = "<group>"; };
 		0DF2C09C7EAB8B5361EC909896A58A1A /* Pods-AltStoreCore-dummy.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Pods-AltStoreCore-dummy.m"; sourceTree = "<group>"; };
 		0F1659C6FF3A41109719A998D70462DB /* Pods-AltServer-frameworks.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "Pods-AltServer-frameworks.sh"; sourceTree = "<group>"; };
 		0FD1379FE87A8C3C68B2FB0ED5FDC7A6 /* ImageProcessors+CoreImage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = "ImageProcessors+CoreImage.swift"; path = "Sources/Core/Processing/ImageProcessors+CoreImage.swift"; sourceTree = "<group>"; };
@@ -171,7 +153,6 @@
 		10A8A2A86D7ECFF30E4C2CA28AFEA050 /* Pods-AltStore.modulemap */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.module; path = "Pods-AltStore.modulemap"; sourceTree = "<group>"; };
 		18C30D45C0DB6AFBA9E61FB0837784B9 /* STPrivilegedTask-umbrella.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "STPrivilegedTask-umbrella.h"; sourceTree = "<group>"; };
 		1AC9B7CBF52BC819D06B71C0A2B8A367 /* Pods-AltStoreCore.modulemap */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.module; path = "Pods-AltStoreCore.modulemap"; sourceTree = "<group>"; };
-		1E3D517D34603209513B91B5D9D98BA7 /* AppCenter.xcframework */ = {isa = PBXFileReference; includeInIndex = 1; name = AppCenter.xcframework; path = "AppCenter-SDK-Apple/AppCenter.xcframework"; sourceTree = "<group>"; };
 		1F5287A98793EB9C5CEC3668161876AF /* Pods-AltStore-umbrella.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Pods-AltStore-umbrella.h"; sourceTree = "<group>"; };
 		224B5231D5B87FDAB7ACBBB2F6FA6B80 /* ImagePipelineTask.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ImagePipelineTask.swift; path = Sources/Core/Tasks/ImagePipelineTask.swift; sourceTree = "<group>"; };
 		251AFC486962C6434684EA83FED3360A /* STPrivilegedTask.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = STPrivilegedTask.h; sourceTree = "<group>"; };
@@ -197,7 +178,6 @@
 		477A6EFDF98B00046B4A53F8C12DE940 /* Pods-AltServer-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "Pods-AltServer-Info.plist"; sourceTree = "<group>"; };
 		47B6F6489E0D82DF8C500582E572617F /* SUVersionComparisonProtocol.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SUVersionComparisonProtocol.h; path = Sparkle.framework/Versions/B/Headers/SUVersionComparisonProtocol.h; sourceTree = "<group>"; };
 		47FD0729E1AE07F5807D70E4ABEA48F0 /* Pods-AltServer-umbrella.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Pods-AltServer-umbrella.h"; sourceTree = "<group>"; };
-		4BA767453A3438DAF6D6DD3DF5250CE6 /* AppCenter.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = AppCenter.release.xcconfig; sourceTree = "<group>"; };
 		4ECCEE106A79E0624AE763EA65354FC4 /* KeychainAccess.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = KeychainAccess.release.xcconfig; sourceTree = "<group>"; };
 		515163C4062C02827A0FF80CEDDBECCE /* SPUUpdateCheck.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SPUUpdateCheck.h; path = Sparkle.framework/Versions/B/Headers/SPUUpdateCheck.h; sourceTree = "<group>"; };
 		55D59455426C2029A44A8A40CEC94002 /* KeychainAccess.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = KeychainAccess.debug.xcconfig; sourceTree = "<group>"; };
@@ -220,7 +200,6 @@
 		69E5907F89168B3114EBDAFF7E6C140A /* Pods-AltServer.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = "Pods-AltServer.debug.xcconfig"; sourceTree = "<group>"; };
 		6AB1170170DCF8B7134B82C4516B83F3 /* Sparkle.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Sparkle.debug.xcconfig; sourceTree = "<group>"; };
 		6CC1196C2EDB890E65963DBF0394473E /* SUAppcast.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SUAppcast.h; path = Sparkle.framework/Versions/B/Headers/SUAppcast.h; sourceTree = "<group>"; };
-		6F56F9032C9ABF1511C07A1864591013 /* AppCenterAnalytics.xcframework */ = {isa = PBXFileReference; includeInIndex = 1; name = AppCenterAnalytics.xcframework; path = "AppCenter-SDK-Apple/AppCenterAnalytics.xcframework"; sourceTree = "<group>"; };
 		6F94B70BB87B8978FA01783F57EFC143 /* STPrivilegedTask-dummy.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "STPrivilegedTask-dummy.m"; sourceTree = "<group>"; };
 		703D4416F6408EC0FE8E807F371FEA8A /* SUUpdaterDelegate.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SUUpdaterDelegate.h; path = Sparkle.framework/Versions/B/Headers/SUUpdaterDelegate.h; sourceTree = "<group>"; };
 		70F125BA30C81B0E1ED1F99CEA3389BA /* Pods-AltServer.modulemap */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.module; path = "Pods-AltServer.modulemap"; sourceTree = "<group>"; };
@@ -298,14 +277,12 @@
 		EDEB14F6E4E7943294EFE2582BEB14B2 /* Pods-AltStore.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = "Pods-AltStore.release.xcconfig"; sourceTree = "<group>"; };
 		EFF0C75262B97AFA4F21D98924B1172A /* SPUStandardUserDriver.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SPUStandardUserDriver.h; path = Sparkle.framework/Versions/B/Headers/SPUStandardUserDriver.h; sourceTree = "<group>"; };
 		F2B792527803ABEEE1EAC22599E63284 /* ImagePipeline.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ImagePipeline.swift; path = Sources/Core/ImagePipeline.swift; sourceTree = "<group>"; };
-		F49E489F0A356C218D467EE1E8E90811 /* AppCenter.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = AppCenter.debug.xcconfig; sourceTree = "<group>"; };
 		F4E88A9872D6F70259C745EEEBF98354 /* DataCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DataCache.swift; path = Sources/Core/Caching/DataCache.swift; sourceTree = "<group>"; };
 		F69AFAD73867D7EE04D9E1EFEF7321A6 /* Combine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Combine.swift; path = Sources/Internal/Combine.swift; sourceTree = "<group>"; };
 		F6D7232D2E51E5ED3A8B9A35A10E4147 /* Pods-AltStoreCore.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = "Pods-AltStoreCore.debug.xcconfig"; sourceTree = "<group>"; };
 		FA2FE9F6529E44DEA01F764211A7F650 /* SUUpdater.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SUUpdater.h; path = Sparkle.framework/Versions/B/Headers/SUUpdater.h; sourceTree = "<group>"; };
 		FBFD478BE97CC03DAA8D57D11626952A /* SPUStandardUserDriverDelegate.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SPUStandardUserDriverDelegate.h; path = Sparkle.framework/Versions/B/Headers/SPUStandardUserDriverDelegate.h; sourceTree = "<group>"; };
 		FC06C26AB5F79243816DC9878A128284 /* Pods-AltStore.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = "Pods-AltStore.debug.xcconfig"; sourceTree = "<group>"; };
-		FFCCD3A5146321F0AB42F485EFDD3EEA /* AppCenterCrashes.xcframework */ = {isa = PBXFileReference; includeInIndex = 1; name = AppCenterCrashes.xcframework; path = "AppCenter-SDK-Apple/AppCenterCrashes.xcframework"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -374,18 +351,9 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		060EBB3D7D071C2748F07C4E44480E73 /* Analytics */ = {
-			isa = PBXGroup;
-			children = (
-				06845649F561C130CDC103CF4DE767E5 /* Frameworks */,
-			);
-			name = Analytics;
-			sourceTree = "<group>";
-		};
 		06845649F561C130CDC103CF4DE767E5 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				6F56F9032C9ABF1511C07A1864591013 /* AppCenterAnalytics.xcframework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -542,21 +510,9 @@
 			path = "Target Support Files/Pods-AltStore";
 			sourceTree = "<group>";
 		};
-		4DD134483B222CD3A9A8B025ECC536BF /* Support Files */ = {
-			isa = PBXGroup;
-			children = (
-				0C5E10FAF2A2D264C8B38764FB4BB6AD /* AppCenter-xcframeworks.sh */,
-				F49E489F0A356C218D467EE1E8E90811 /* AppCenter.debug.xcconfig */,
-				4BA767453A3438DAF6D6DD3DF5250CE6 /* AppCenter.release.xcconfig */,
-			);
-			name = "Support Files";
-			path = "../Target Support Files/AppCenter";
-			sourceTree = "<group>";
-		};
 		4F18C8CD60D218C52C8E3EDD80BEA456 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				93D0E02CA1013F3CCE4E505787B7E1A3 /* AppCenter */,
 				B41BC95B9FCBDF1FDC90E0DBE85CDE73 /* KeychainAccess */,
 				336883F516800DE3CBB6F826DFF6AC37 /* Nuke */,
 				437AF840E0DBF06E5BECF26C777758BA /* Sparkle */,
@@ -576,7 +532,6 @@
 		5E8EEBCDA49CEC51F55A13E1ED25D90E /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				1E3D517D34603209513B91B5D9D98BA7 /* AppCenter.xcframework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -615,18 +570,6 @@
 			path = "../Target Support Files/STPrivilegedTask";
 			sourceTree = "<group>";
 		};
-		93D0E02CA1013F3CCE4E505787B7E1A3 /* AppCenter */ = {
-			isa = PBXGroup;
-			children = (
-				060EBB3D7D071C2748F07C4E44480E73 /* Analytics */,
-				BFDAED637D678E07B3AC0254218D438E /* Core */,
-				A53C3853E61F20CBDB5CBB645DB841B2 /* Crashes */,
-				4DD134483B222CD3A9A8B025ECC536BF /* Support Files */,
-			);
-			name = AppCenter;
-			path = AppCenter;
-			sourceTree = "<group>";
-		};
 		A02DAD2EDB8E23056B3D275F491AE630 /* Support Files */ = {
 			isa = PBXGroup;
 			children = (
@@ -640,14 +583,6 @@
 			);
 			name = "Support Files";
 			path = "../Target Support Files/Nuke";
-			sourceTree = "<group>";
-		};
-		A53C3853E61F20CBDB5CBB645DB841B2 /* Crashes */ = {
-			isa = PBXGroup;
-			children = (
-				BC38F8E602DA17FD642FAA6C7B7E892E /* Frameworks */,
-			);
-			name = Crashes;
 			sourceTree = "<group>";
 		};
 		A78C7CBC44986F797EC1BB49078F5A84 /* Pods-AltServer */ = {
@@ -688,7 +623,6 @@
 		BC38F8E602DA17FD642FAA6C7B7E892E /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				FFCCD3A5146321F0AB42F485EFDD3EEA /* AppCenterCrashes.xcframework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -700,14 +634,6 @@
 				68BD33BC8B36D15872A78A285FFBC295 /* OS X */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		BFDAED637D678E07B3AC0254218D438E /* Core */ = {
-			isa = PBXGroup;
-			children = (
-				5E8EEBCDA49CEC51F55A13E1ED25D90E /* Frameworks */,
-			);
-			name = Core;
 			sourceTree = "<group>";
 		};
 		CF1408CF629C7361332E53B88F7BD30C = {
@@ -877,7 +803,6 @@
 			buildRules = (
 			);
 			dependencies = (
-				86CD26AC05BB3289112014BD76FB8DB7 /* PBXTargetDependency */,
 				FB55DD065B9330498E2AF8898C47836B /* PBXTargetDependency */,
 				CC43FD1679CE69D43222FE87392046CD /* PBXTargetDependency */,
 			);
@@ -928,7 +853,6 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A3282A5B2437E609EEB85861D7ECE717 /* AppCenter */,
 				615C831BCE925ED486B225B87E44926D /* KeychainAccess */,
 				062A64896E847A6749F58B6BA9A931B1 /* Nuke */,
 				89B529DD288896C2EFC49575065F70FB /* Pods-AltServer */,
@@ -985,25 +909,6 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		AAD7D4593ED3B713FDA455F0E36487CE /* [CP] Copy XCFrameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/AppCenter/AppCenter-xcframeworks-input-files.xcfilelist",
-			);
-			name = "[CP] Copy XCFrameworks";
-			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/AppCenter/AppCenter-xcframeworks-output-files.xcfilelist",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/AppCenter/AppCenter-xcframeworks.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		1C4D41895EA3202E4F9DC5BEF3900AB4 /* Sources */ = {
@@ -1123,12 +1028,6 @@
 			target = ED77B4B88587C894E85C361023D67C53 /* Sparkle */;
 			targetProxy = 4FBB4355C667B1C760290BAB31180ADE /* PBXContainerItemProxy */;
 		};
-		86CD26AC05BB3289112014BD76FB8DB7 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = AppCenter;
-			target = A3282A5B2437E609EEB85861D7ECE717 /* AppCenter */;
-			targetProxy = E31AE4CA5D508B98C2CAD87A4E4C2A98 /* PBXContainerItemProxy */;
-		};
 		94476E68CC7F36AB77C893890463CF4A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = STPrivilegedTask;
@@ -1227,24 +1126,6 @@
 				VERSION_INFO_PREFIX = "";
 			};
 			name = Release;
-		};
-		31FD037F8250E4F2D495D5FA8F5627E8 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = F49E489F0A356C218D467EE1E8E90811 /* AppCenter.debug.xcconfig */;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 11.0;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
 		};
 		3FD2A8D8022264A60B8325F2DDE08AF0 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1750,25 +1631,6 @@
 			};
 			name = Debug;
 		};
-		DE8787EFD4156E5F3C1BF3055612A8FB /* Release */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = 4BA767453A3438DAF6D6DD3DF5250CE6 /* AppCenter.release.xcconfig */;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 11.0;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
-		};
 		FBD1FB0ADE7882AB966D4E197E664901 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F6D7232D2E51E5ED3A8B9A35A10E4147 /* Pods-AltStoreCore.debug.xcconfig */;
@@ -1824,15 +1686,6 @@
 			buildConfigurations = (
 				3FD2A8D8022264A60B8325F2DDE08AF0 /* Debug */,
 				C46CABA9197260A7936CEF588DB225CD /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		5242D03FC5C1EAA4F817066052F80607 /* Build configuration list for PBXAggregateTarget "AppCenter" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				31FD037F8250E4F2D495D5FA8F5627E8 /* Debug */,
-				DE8787EFD4156E5F3C1BF3055612A8FB /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
