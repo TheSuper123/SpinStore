@@ -880,7 +880,7 @@ private extension MyAppsViewController
                 
                 guard let fileURL = context.fileURL else { throw OperationError.invalidParameters }
                 defer {
-                    try? FileManager.default.removeItem(at: fileURL)
+                    if !url.isFileURL { try? FileManager.default.removeItem(at: fileURL) }
                 }
                 
                 try FileManager.default.createDirectory(at: unzippedAppDirectory, withIntermediateDirectories: true, attributes: nil)
@@ -915,14 +915,38 @@ private extension MyAppsViewController
                 guard let application = context.application else { throw OperationError.invalidParameters }
                 
                 DispatchQueue.main.async {
-                    self?.removeAppExtensions(from: application) { (result) in
-                        switch result
-                        {
-                        case .success: removeAppExtensionsProgress.completedUnitCount = 1
-                        case .failure(let error): context.error = error
-                        }
+                    guard let self = self, !operation.isCancelled, self.presentedViewController == nil else {
+                        context.error = OperationError.cancelled
                         operation.finish()
+                        return
                     }
+                    let options = ImportOptionsController(style: .insetGrouped)
+                    options.nameField.text = application.name
+                    options.identifierField.text = application.bundleIdentifier
+                    options.plugins = application.appExtensions.map { $0.fileURL.lastPathComponent }.sorted()
+                    options.completion = { choice in
+                        guard let choice = choice, !operation.isCancelled else {
+                            context.error = OperationError.cancelled
+                            operation.finish()
+                            return
+                        }
+                        let name = choice.nameField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                        let identifier = choice.identifierField.text ?? ""
+                        let removed = choice.removed
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            defer { operation.finish() }
+                            do {
+                                let root = try SpinImport.checked(application.fileURL, inside: unzippedAppDirectory)
+                                try SpinImport.edit(bundle: root, name: name, identifier: identifier, removing: removed)
+                                guard let edited = ALTApplication(fileURL: root) else { throw OperationError.invalidApp }
+                                context.application = edited
+                                removeAppExtensionsProgress.completedUnitCount = 1
+                            } catch { context.error = error }
+                        }
+                    }
+                    let nav = UINavigationController(rootViewController: options)
+                    nav.isModalInPresentation = true
+                    self.present(nav, animated: true)
                 }
             }
             catch
@@ -1054,56 +1078,7 @@ private extension MyAppsViewController
         cell.bannerView.iconImageView.isIndicatingActivity = false
     }
     
-    func removeAppExtensions(from application: ALTApplication, completion: @escaping (Result<Void, Error>) -> Void)
-    {
-        guard !application.appExtensions.isEmpty else { return completion(.success(())) }
-        
-        func removeAppExtensions() throws
-        {
-            for appExtension in application.appExtensions
-            {
-                try FileManager.default.removeItem(at: appExtension.fileURL)
-            }
-            
-            let scInfoURL = application.fileURL.appendingPathComponent("SC_Info")
-            let manifestPlistURL = scInfoURL.appendingPathComponent("Manifest.plist")
-            
-            if let manifestPlist = NSMutableDictionary(contentsOf: manifestPlistURL),
-               let sinfReplicationPaths = manifestPlist["SinfReplicationPaths"] as? [String]
-            {
-                let replacementPaths = sinfReplicationPaths.filter { !$0.starts(with: "PlugIns/") } // Filter out app extension paths.
-                manifestPlist["SinfReplicationPaths"] = replacementPaths
-                try manifestPlist.write(to: manifestPlistURL)
-            }
-        }
-        
-        let firstSentence: String
-        
-        if UserDefaults.standard.activeAppLimitIncludesExtensions
-        {
-            firstSentence = NSLocalizedString("Non-developer Apple IDs are limited to 3 active apps and app extensions.", comment: "")
-        }
-        else
-        {
-            firstSentence = NSLocalizedString("Non-developer Apple IDs are limited to creating 10 App IDs per week.", comment: "")
-        }
-        
-        let message = firstSentence + " " + NSLocalizedString("Would you like to remove this app's extensions so they don't count towards your limit?", comment: "")
-        
-        let alertController = UIAlertController(title: NSLocalizedString("App Contains Extensions", comment: ""), message: message, preferredStyle: .alert)
-        alertController.addAction(UIAlertAction(title: UIAlertAction.cancel.title, style: UIAlertAction.cancel.style, handler: { (action) in
-            completion(.failure(OperationError.cancelled))
-        }))
-        alertController.addAction(UIAlertAction(title: NSLocalizedString("Keep App Extensions", comment: ""), style: .default) { (action) in
-            completion(.success(()))
-        })
-        alertController.addAction(UIAlertAction(title: NSLocalizedString("Remove App Extensions", comment: ""), style: .destructive) { (action) in
-            let result = Result { try removeAppExtensions() }
-            completion(result)
-        })
-        
-        self.present(alertController, animated: true, completion: nil)
-    }
+
     
     @objc func showHiddenUpdatesAlert(_ sender: UIButton)
     {
@@ -2463,5 +2438,71 @@ extension MyAppsViewController: UIImagePickerControllerDelegate, UINavigationCon
     {
         picker.dismiss(animated: true, completion: nil)
         self._imagePickerInstalledApp = nil
+    }
+}
+
+private final class ImportOptionsController: UITableViewController {
+    let nameField = UITextField()
+    let identifierField = UITextField()
+    var plugins: [String] = []
+    var removed = Set<String>()
+    var completion: ((ImportOptionsController?) -> Void)?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = spinText("Install IPA", "Instalacja IPA")
+        isModalInPresentation = true
+        navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: spinText("Install", "Instaluj"), style: .done, target: self, action: #selector(install))
+        for field in [nameField, identifierField] {
+            field.autocorrectionType = .no
+            field.autocapitalizationType = .none
+            field.clearButtonMode = .whileEditing
+        }
+    }
+
+    override func numberOfSections(in tableView: UITableView) -> Int { plugins.isEmpty ? 2 : 3 }
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        section == 2 ? plugins.count : 1
+    }
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        [spinText("Display name", "Nazwa"), "Bundle ID", spinText("Keep extensions", "Zachowaj rozszerzenia")][section]
+    }
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        guard section == 1 else { return nil }
+        return spinText("Changing the ID may break app groups and access to existing data.",
+                        "Zmiana ID może uniemożliwić dostęp do danych i grup aplikacji.")
+    }
+    override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        if path.section == 2 {
+            let plugin = plugins[path.row]
+            cell.textLabel?.text = plugin
+            cell.accessoryType = removed.contains(plugin) ? .none : .checkmark
+        } else {
+            let field = path.section == 0 ? nameField : identifierField
+            cell.selectionStyle = .none
+            field.translatesAutoresizingMaskIntoConstraints = false
+            cell.contentView.addSubview(field)
+            let guide = cell.contentView.layoutMarginsGuide
+            NSLayoutConstraint.activate([field.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+                                         field.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+                                         field.topAnchor.constraint(equalTo: guide.topAnchor),
+                                         field.bottomAnchor.constraint(equalTo: guide.bottomAnchor)])
+        }
+        return cell
+    }
+    override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
+        guard path.section == 2 else { return }
+        let plugin = plugins[path.row]
+        if removed.remove(plugin) == nil { removed.insert(plugin) }
+        tableView.reloadRows(at: [path], with: .none)
+    }
+    @objc private func cancel() { close(false) }
+    @objc private func install() { close(true) }
+    private func close(_ install: Bool) {
+        let callback = completion
+        completion = nil
+        dismiss(animated: true) { callback?(install ? self : nil) }
     }
 }

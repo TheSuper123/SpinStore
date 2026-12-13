@@ -569,7 +569,7 @@ private extension DownloadAppOperation
                 defer { try? FileManager.default.removeItem(at: fileURL) }
                 
                 let path = dependency.path ?? dependency.preferredFilename
-                let destinationURL = application.fileURL.appendingPathComponent(path)
+                let destinationURL = try SpinImport.checked(application.fileURL.appendingPathComponent(path), inside: application.fileURL)
                 
                 let directoryURL = destinationURL.deletingLastPathComponent()
                 if !FileManager.default.fileExists(atPath: directoryURL.path)

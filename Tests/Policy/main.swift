@@ -26,3 +26,35 @@ do {
     fatalError("Invalid preferences accepted")
 } catch is CocoaError {}
 print("SpinPolicy tests passed")
+
+func testEditing() throws {
+    let fm = FileManager.default
+    let scratch = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: scratch) }
+    let app = scratch.appendingPathComponent("Demo.app")
+    for item in ["", "PlugIns/Keep.appex", "PlugIns/Remove.appex"] {
+        let dir = app.appendingPathComponent(item)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let id = item.isEmpty ? "org.example" : "org.example.widget"
+        let data = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id], format: .xml, options: 0)
+        try data.write(to: dir.appendingPathComponent("Info.plist"))
+    }
+    try SpinImport.edit(bundle: app, name: "Sample", identifier: "org.renamed", removing: ["Remove.appex"])
+    precondition(!fm.fileExists(atPath: app.appendingPathComponent("PlugIns/Remove.appex").path))
+    for (file, id) in [("Info.plist", "org.renamed"), ("PlugIns/Keep.appex/Info.plist", "org.renamed.widget")] {
+        let data = try Data(contentsOf: app.appendingPathComponent(file))
+        let dict = try PropertyListDecoder().decode([String: String].self, from: data)
+        precondition(dict["CFBundleIdentifier"] == id)
+        if file == "Info.plist" { precondition(dict["CFBundleDisplayName"] == "Sample") }
+    }
+    let link = app.appendingPathComponent("Link")
+    try fm.createSymbolicLink(at: link, withDestinationURL: scratch)
+    for path in ["../other", "Link", "Link/sample"] {
+        do {
+            _ = try SpinImport.checked(app.appendingPathComponent(path), inside: app)
+            fatalError("Escaped app directory")
+        } catch is CocoaError {}
+    }
+}
+try testEditing()
+print("SpinImport tests passed")
