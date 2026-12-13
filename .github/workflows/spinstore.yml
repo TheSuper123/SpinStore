@@ -36,8 +36,7 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           Scripts/ci-command.sh xcodebuild test -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -workspace AltStore.xcworkspace -scheme AltStore -only-testing:AltTests \
             -destination "platform=iOS Simulator,id=$device" -resultBundlePath "$RUNNER_TEMP/AltTests.xcresult" \
-            -disableAutomaticPackageResolution | tee "$RUNNER_TEMP/test.log"
-          grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/test.log"
+            -disableAutomaticPackageResolution
       - name: Record actual XCTest counts
         if: always()
         run: |
@@ -50,7 +49,7 @@ jobs:
           summary = json.load(open(sys.argv[1]))
           fields = ("totalTestCount", "passedTests", "failedTests", "skippedTests", "expectedFailures")
           print("::notice::" + ", ".join(f"{key}={summary.get(key)}" for key in fields))
-          if not summary.get("passedTests") or summary.get("failedTests"):
+          if summary.get("passedTests", 0) < 63 or summary.get("failedTests") != 0 or summary.get("skippedTests") != 0:
               sys.exit(1)
           PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

@@ -38,6 +38,6 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | CI macOS, jakość, kontrole bezpieczeństwa, testy, artefakty | Implemented | [Kontrole i testy parowania na macOS](https://github.com/TheSuper123/SpinStore/actions/runs/49112242499/job/151074469760) przeszły. Stan kompilacji poniżej |
 | Pakowanie i SHA-256 | Tested | Syntetyczny katalog aplikacji, sprawdzenie archiwum i odrzucenie profilu |
 | Kompilacja Release na iOS i IPA | Tested | [Artefakt CI c600e65](https://github.com/TheSuper123/SpinStore/actions/runs/49112526909) bez podpisu, bez instalacji na urządzeniu |
-| 64 metody AltTests | Experimental | Dodano brakujący przypadek sourceNotAdded do zestawu danych. Wynik należy sprawdzić w zadaniu simulator |
+| 63 testy AltTests na symulatorze iPhone | Tested | [Wynik xcresult 147557b](https://github.com/TheSuper123/SpinStore/actions/runs/49113036010/job/151076965906) potwierdził 63 zaliczone, 0 błędów, 0 pominiętych. Usunięto błędną kontrolę formatu logu z CI |
 | README, instalacja, licencje, zgłaszanie błędów | Implemented | Dokumenty i szablon GitHub |
-| Stabilne wydanie | Not implemented | Brak publikacji |
+| Stabilne wydanie | Not implemented | Brak publikacji. [Artefakt testowy 147557b](https://github.com/TheSuper123/SpinStore/actions/runs/49113036010/artifacts/16675773279) wymaga podpisania |
