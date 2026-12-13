@@ -16,7 +16,7 @@ import AltSign
 /// Installs apps and manages provisioning profiles on this device itself, over the loopback VPN. Each operation opens and closes its own tunnel.
 final class OnDeviceClient: Sendable
 {
-    private static let tunnelHost = "10.7.0.1" // The address LocalDevVPN assigns to this device (must match the VPN's configured address).
+    private static let tunnelHost = "10.7.0.1" // Must match the provider’s single host route.
     private static let tunnelPort: UInt16 = 49152 // The fixed port iOS's pairing service listens on.
 
     private static let tunnelAddress: sockaddr_in = {
@@ -60,7 +60,7 @@ final class OnDeviceClient: Sendable
 
     func installApp(ipaURL: URL, bundleIdentifier: String, progress: Progress) async throws
     {
-        try await withTransport {
+        try await withTransport(cancelled: { progress.isCancelled }) {
             try await self.transfer(ipaURL: ipaURL, progress: progress)
         }
     }
@@ -377,10 +377,10 @@ private enum OnDeviceError {
 import NetworkExtension
 
 extension OnDeviceClient {
-    func withTransport<T>(_ work: @escaping () async throws -> T) async throws -> T {
+    func withTransport<T>(cancelled: @escaping () -> Bool = { false }, _ work: @escaping () async throws -> T) async throws -> T {
         if television != nil { return try await work() }
         guard #available(iOS 17, *) else { throw SpinDeviceFailure.tunnel }
-        return try await SpinNativeTunnel.shared.run(work)
+        return try await SpinNativeTunnel.shared.run(cancelled: cancelled, work)
     }
 }
 
@@ -390,9 +390,10 @@ private actor SpinNativeTunnel {
     private var busy = false
 
     // Serialize the entire AFC/install or profile/write/read sequence, not individual packets.
-    func run<T>(_ work: @escaping () async throws -> T) async throws -> T {
+    func run<T>(cancelled: @escaping () -> Bool, _ work: @escaping () async throws -> T) async throws -> T {
         let deadline = ProcessInfo.processInfo.systemUptime + 180
         while busy {
+            if cancelled() { throw CancellationError() }
             guard ProcessInfo.processInfo.systemUptime < deadline else { throw URLError(.timedOut) }
             try await Task.sleep(nanoseconds: 200_000_000)
         }
@@ -428,12 +429,19 @@ private actor SpinNativeTunnel {
               session.status == .disconnected, !Self.otherTunnel() else { throw SpinDeviceFailure.tunnel }
         let token = UUID().uuidString
         try Task.checkCancellation()
+        guard !cancelled() else { throw CancellationError() }
         try session.startTunnel(options: ["session": token as NSString])
         let pulse = Task {
-            for _ in 0..<17 {
-                try await Task.sleep(nanoseconds: 10_000_000_000)
-                guard session.status == .connected else { return }
-                try session.sendProviderMessage(Data(token.utf8), responseHandler: nil)
+            for tick in 1...180 {
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+                guard session.status != .disconnected && session.status != .invalid else { return }
+                if cancelled() {
+                    try? session.sendProviderMessage(Data(("stop:" + token).utf8), responseHandler: nil)
+                    return
+                }
+                if tick % 10 == 0 && session.status == .connected {
+                    try session.sendProviderMessage(Data(token.utf8), responseHandler: nil)
+                }
             }
         }
         let outcome: Result<T, Error>
@@ -444,7 +452,11 @@ private actor SpinNativeTunnel {
             guard session.status == .connected else { throw SpinDeviceFailure.tunnel }
             try await OnDeviceClient.waitForTunnel()
             try Task.checkCancellation()
-            let result = try await work()
+            guard !cancelled() else { throw CancellationError() }
+            let result = try await withTaskCancellationHandler(operation: work, onCancel: {
+                try? session.sendProviderMessage(Data(("stop:" + token).utf8), responseHandler: nil)
+            })
+            guard !cancelled() else { throw CancellationError() }
             try Task.checkCancellation()
             guard session.status == .connected else { throw SpinDeviceFailure.tunnel }
             outcome = .success(result)

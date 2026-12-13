@@ -20,6 +20,10 @@ require(info["BGTaskSchedulerPermittedIdentifiers"] == [root + ".refresh"], "Sch
 require("fetch" in info["UIBackgroundModes"], "Missing background mode")
 for entitlements in ["AltStore/AltStore.entitlements", "AltWidget/AltWidgetExtension.entitlements"]:
     require(plist(entitlements)["com.apple.security.application-groups"] == ["group." + root], entitlements)
+for target in ["AltStore/AltStore.entitlements", "SpinTunnel/SpinTunnel.entitlements"]:
+    require(plist(target).get("com.apple.developer.networking.networkextension") == ["packet-tunnel-provider"], target)
+require(plist("SpinTunnel/Info.plist")["NSExtension"]["NSExtensionPointIdentifier"] ==
+        "com.apple.networkextension.packet-tunnel", "Missing packet tunnel extension")
 project = Path("AltStore.xcodeproj/project.pbxproj").read_text()
 for suffix in ["", ".widget", ".tunnel"]:
     require(project.count(f"PRODUCT_BUNDLE_IDENTIFIER = {root}{suffix};") == 2, "Bundle ID mismatch")
