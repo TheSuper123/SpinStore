@@ -1,0 +1,7 @@
+const check = require('../web/site.js')
+const assert = require('node:assert/strict')
+assert.match(check('Macintosh',5,false),/^iPad/)
+assert.match(check('Macintosh',0,false),/^Open/)
+assert.match(check('iPhone OS 16_4',1,true),/zbyt stary/)
+assert.match(check('iPhone OS 17_4',1,false),/verify/)
+assert.doesNotMatch(require('fs').readFileSync('web/index.html','utf8'), /<form|<input|itms-services:/i)

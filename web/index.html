@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>SpinStore · Install once. Stay signed.</title>
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="site.css"><script defer src="site.js"></script>
+</head><body>
+<header><b>SpinStore</b><nav><a href="https://github.com/TheSuper123/SpinStore/releases">GitHub Releases ↗</a><button id="lang">PL</button></nav></header>
+<main><section class="hero"><img src="icon.png" alt="" width="118" height="118">
+<p class="tag">v1.0.0-beta.2 · <span data-pl="Wersja testowa">Experimental</span></p>
+<h1>Install once.<br>Stay signed.</h1>
+<p data-pl="Zarządzaj aplikacjami na iPhonie, iPadzie i Apple TV. Bezpłatnie, z otwartym kodem źródłowym.">Manage apps on iPhone, iPad and Apple TV. Free and open source.</p>
+<button id="install" aria-expanded="false" aria-controls="limit" data-pl="Zainstaluj SpinStore">Install SpinStore</button>
+<small data-pl="Instalacja z Safari niedostępna · sprawdź dlaczego">Safari installation unavailable · learn why</small>
+<p id="limit" hidden data-pl="Apple nie zatwierdziło kanału dystrybucji tej wersji z witryny. Pakiet deweloperski wymaga podpisu i profili dla aplikacji i VPN. Ta strona nie instaluje profili ani nie prosi o hasło.">No Apple-authorized web distribution channel is configured for this build. The developer package requires signing and profiles for the app and VPN. This page installs no profiles and requests no password.</p>
+</section>
+<div class="grid">
+<article><h2 data-pl="Twoje urządzenie">Your device</h2><strong id="device"></strong>
+<p data-pl="Tryb lokalny wymaga iOS lub iPadOS 17+, parowania i odpowiednich uprawnień Apple. Apple TV jest obsługiwany przez sieć lokalną.">Local mode requires iOS or iPadOS 17+, pairing and Apple entitlements. Apple TV management uses your local network.</p></article>
+<article><h2 data-pl="Co nowego">What’s new</h2><p data-pl="Eksperymentalny lokalny VPN SpinTunnel, kontrola czasu sesji i informacje o wydaniach beta. Trwają testy sprzętowe.">Experimental SpinTunnel local VPN, session time limits and beta release notices. Device validation is pending.</p><a href="https://github.com/TheSuper123/SpinStore/blob/development/spinstore/CHANGELOG.md" data-pl="Historia zmian ↗">Changelog ↗</a></article>
+<article><h2 data-pl="Pierwsza konfiguracja">Getting started</h2><p data-pl="Po instalacji prawidłowo podpisanej kompilacji zaimportuj własny plik RP. Ustaw zaufany serwer Anisette, włącz tryb lokalny i zaakceptuj konfigurację SpinTunnel w iOS.">After installing a properly signed build, import your own RP file. Choose a trusted Anisette server, enable local mode and approve SpinTunnel in iOS.</p><a href="https://github.com/TheSuper123/SpinStore/blob/development/spinstore/HARDWARE-TESTS.md" data-pl="Dokumentacja ↗">Documentation ↗</a></article>
+<article><h2 data-pl="Bezpieczeństwo">Security</h2><p data-pl="Sprawdź pochodzenie IPA i sumę SHA-256. Nigdy nie przesyłaj danych parowania, kluczy ani kodów 2FA w zgłoszeniach.">Verify IPA provenance and SHA-256. Never send pairing files, keys or two-factor codes in issue reports.</p><a href="https://github.com/TheSuper123/SpinStore/blob/development/spinstore/docs/DISTRIBUTION.md" data-pl="Metody dystrybucji ↗">Distribution options ↗</a></article>
+</div>
+<section class="privacy"><h2 data-pl="Polityka prywatności">Privacy policy</h2>
+<p data-pl="Strona sprawdza typ urządzenia lokalnie. Nie używa analityki, reklam ani formularzy logowania. Hosting GitHub Pages może zapisywać adres IP. Aplikacja używa pęku kluczy Apple, kontaktuje się z usługami Apple i wybranymi źródłami. Wybrany operator Anisette otrzymuje dane aktywacji i identyfikator.">Device hints are processed locally. No analytics, ads or login forms. GitHub Pages may log your IP address. The app uses Apple Keychain and contacts Apple services and your selected sources. Your chosen Anisette operator receives provisioning data and an identifier.</p>
+<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy ↗</a></section>
+</main><footer>SpinStore · Free. Open source. Powered by AltStore.</footer>
+</body></html>
