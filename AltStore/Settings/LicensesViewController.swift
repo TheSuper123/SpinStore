@@ -18,6 +18,14 @@ class LicensesViewController: UIViewController
         return .lightContent
     }
     
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        if let url = Bundle.main.url(forResource: "SpinNotices", withExtension: "txt"),
+           let notices = try? String(contentsOf: url, encoding: .utf8) {
+            textView.text = (textView.text ?? "") + "\n\n" + notices
+        }
+    }
+
     override func viewWillAppear(_ animated: Bool)
     {
         super.viewWillAppear(animated)

@@ -538,7 +538,7 @@ public extension StoreApp
         app.bundleIdentifier = StoreApp.altstoreAppID
         app.developerName = "SpinStore contributors"
         app.localizedDescription = "SpinStore — Install once. Stay signed."
-        app.iconURL = URL(string: "https://user-images.githubusercontent.com/705880/63392210-540c5980-c37b-11e9-968c-8742fc68ab2e.png")!
+        app.iconURL = URL(string: "https://raw.githubusercontent.com/TheSuper123/SpinStore/development/spinstore/AltStore/Resources/Icons.xcassets/AppIcon.appiconset/SpinStore.png")!
         app.screenshotURLs = []
         app.sourceIdentifier = Source.altStoreIdentifier
         

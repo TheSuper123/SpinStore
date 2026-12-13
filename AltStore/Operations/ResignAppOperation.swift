@@ -139,7 +139,7 @@ private extension ResignAppOperation
             
             // Add app-specific exported UTI so we can check later if this app (extension) is installed or not.
             let installedAppUTI = ["UTTypeConformsTo": [],
-                                   "UTTypeDescription": "AltStore Installed App",
+                                   "UTTypeDescription": "SpinStore Installed App",
                                    "UTTypeIconFiles": [],
                                    "UTTypeIdentifier": InstalledApp.installedAppUTI(forBundleIdentifier: profile.bundleIdentifier),
                                    "UTTypeTagSpecification": [:]] as [String : Any]
@@ -178,19 +178,10 @@ private extension ResignAppOperation
                     additionalValues[Bundle.Info.deviceID] = udid
                     additionalValues[Bundle.Info.serverID] = UserDefaults.standard.preferredServerID
                     
-                    if
-                        let data = Keychain.shared.signingCertificate,
-                        let signingCertificate = ALTCertificate(p12Data: data, password: nil),
-                        let encryptingPassword = Keychain.shared.signingCertificatePassword
-                    {
-                        additionalValues[Bundle.Info.certificateID] = signingCertificate.serialNumber
-                        
-                        let encryptedData = signingCertificate.encryptedP12Data(withPassword: encryptingPassword)
-                        try encryptedData?.write(to: appBundle.certificateURL, options: .atomic)
-                    }
-                    else
-                    {
-                        // The embedded certificate + certificate identifier are already in app bundle, no need to update them.
+                    // Self-refresh retains this device's Keychain. Never copy a private key to the IPA.
+                    additionalValues[Bundle.Info.certificateID] = self.context.certificate?.serialNumber
+                    if FileManager.default.fileExists(atPath: appBundle.certificateURL.path) {
+                        try FileManager.default.removeItem(at: appBundle.certificateURL)
                     }
                 }
                 else if infoDictionary.keys.contains(Bundle.Info.deviceID), let udid = Bundle.main.object(forInfoDictionaryKey: Bundle.Info.deviceID) as? String

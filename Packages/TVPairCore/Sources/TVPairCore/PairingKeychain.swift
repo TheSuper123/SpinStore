@@ -35,36 +35,8 @@ public struct KeychainStorage: CredentialStorage {
     public func delete() throws { try Self.check(SecItemDelete(query as CFDictionary), allowMissing: true) }
 }
 
-public struct ProtectedFileStorage: CredentialStorage {
-    private let url: URL
-    public init(directory: URL) { url = directory.appendingPathComponent("credentials.protected") }
-    public func load() throws -> Data? {
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        do { return try Data(contentsOf: url) } catch { throw TVPairError.storage }
-    }
-    public func save(_ data: Data) throws {
-        do {
-            let directory = url.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            #if os(iOS)
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: directory.path)
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
-            #else
-            try data.write(to: url, options: .atomic)
-            #endif
-            var excluded = url; var values = URLResourceValues(); values.isExcludedFromBackup = true
-            try excluded.setResourceValues(values)
-        } catch { throw TVPairError.storage }
-    }
-    public func delete() throws {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        do { try FileManager.default.removeItem(at: url) } catch { throw TVPairError.storage }
-    }
-}
-
-/// No in-memory update occurs until the backend has committed the new vault.
 public actor CredentialVault {
-    private var storage: any CredentialStorage
+    private let storage: any CredentialStorage
     private var records: [PairingRecord] = []
     private var loaded = false
     public init(storage: any CredentialStorage = KeychainStorage()) { self.storage = storage }
@@ -97,13 +69,5 @@ public actor CredentialVault {
         let updated = records.filter { $0.id != id }
         if updated.isEmpty { try storage.delete() } else { try storage.save(JSONEncoder().encode(updated)) }
         records = updated; return records.map(\.summary)
-    }
-    public func selectProtectedFile(directory: URL, explicitConsent: Bool) throws -> [SavedDevice] {
-        guard explicitConsent else { throw TVPairError.storage }
-        // Storage namespaces are separate. Never silently migrate or erase the Keychain vault.
-        let previous = storage, oldRecords = records, wasLoaded = loaded
-        storage = ProtectedFileStorage(directory: directory); loaded = false
-        do { return try load() }
-        catch { storage = previous; records = oldRecords; loaded = wasLoaded; throw error }
     }
 }

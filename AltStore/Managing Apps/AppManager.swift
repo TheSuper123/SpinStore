@@ -1830,7 +1830,7 @@ private extension AppManager
                         
                         // Add app-specific exported UTI so we can check later if this temporary backup app is still installed or not.
                         let installedAppUTI = ["UTTypeConformsTo": [],
-                                               "UTTypeDescription": "AltStore Backup App",
+                                               "UTTypeDescription": "SpinStore Backup App",
                                                "UTTypeIconFiles": [],
                                                "UTTypeIdentifier": app.installedBackupAppUTI,
                                                "UTTypeTagSpecification": [:]] as [String : Any]
