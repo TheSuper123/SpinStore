@@ -76,13 +76,15 @@ class RefreshAppOperation: ResultOperation<InstalledApp>
                 let extensions = profiles.filter { $0.key != app.bundleIdentifier }.map { $0.value }
                 Task {
                     do {
-                        for profile in extensions + [primary] {
+                        try await client.withTransport {
+                            for profile in extensions + [primary] {
+                                guard !self.isCancelled else { throw OperationError.cancelled }
+                                try await client.installProvisioningProfile(profile)
+                            }
                             guard !self.isCancelled else { throw OperationError.cancelled }
-                            try await client.installProvisioningProfile(profile)
+                            try await client.confirmProfiles(extensions + [primary])
+                            guard !self.isCancelled else { throw OperationError.cancelled }
                         }
-                        guard !self.isCancelled else { throw OperationError.cancelled }
-                        try await client.confirmProfiles(extensions + [primary])
-                        guard !self.isCancelled else { throw OperationError.cancelled }
                         complete()
                     } catch { self.finish(.failure(error)) }
                 }

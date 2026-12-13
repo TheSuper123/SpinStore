@@ -214,14 +214,14 @@ private extension RefreshAllAppsIntent
 // A Boolean result lets a Shortcut run its own cleanup action even when refresh fails.
 @available(iOS 17.0, *)
 struct SpinTunnelRefreshIntent: AppIntent {
-    static var title: LocalizedStringResource = "Wait for LocalDevVPN and refresh with SpinStore"
-    static var description = IntentDescription("Requires local mode and a trusted Anisette server. Returns false on timeout or refresh failure. Does not change VPN settings.")
+    static var title: LocalizedStringResource = "Refresh using SpinTunnel"
+    static var description = IntentDescription("Requires local mode and a trusted Anisette server. Returns false on timeout or refresh failure. Uses the embedded SpinTunnel provider.")
 
     func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
         guard SpinEndpoint.selected != nil else { return .result(value: false) }
         let refresh = RefreshAllAppsIntent(presentsNotifications: true)
         do {
-            try await OnDeviceClient.waitForTunnel()
+            try Task.checkCancellation()
             let result = await withTaskGroup(of: Bool.self) { group in
                 group.addTask {
                     do { try await refresh.refreshAllApps(); return true }
@@ -245,7 +245,7 @@ struct SpinTunnelRefreshIntent: AppIntent {
 @available(iOS 17.0, *)
 struct SpinTunnelInterfaceIntent: AppIntent {
     static var title: LocalizedStringResource = "Check SpinTunnel interface"
-    static var description = IntentDescription("Checks for the LocalDevVPN interface address. This does not identify the VPN owner.")
+    static var description = IntentDescription("Checks for the SpinTunnel interface address. This does not identify the VPN owner.")
 
     func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
         .result(value: OnDeviceClient.hasLocalAddress())

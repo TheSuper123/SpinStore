@@ -50,7 +50,7 @@ private extension Notification.Name {
 
 final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     private enum Row: Int, CaseIterable {
-        case days, history, tunnel, shortcut, anisette, pairing, forget, cellular, automatic, releases, exportSettings, importSettings, certificates, liveContainer, diagnostics, news, about
+        case days, history, tunnel, anisette, pairing, forget, cellular, automatic, releases, exportSettings, importSettings, certificates, liveContainer, diagnostics, news, about
     }
     private let defaults = UserDefaults.standard
     private var exportFolder: URL?
@@ -84,8 +84,8 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         switch Row.allCases[section] {
-        case .tunnel: return spinText("Experimental. Import your own RP file and start LocalDevVPN manually. Anisette requires AltServer or a trusted v3 server. Turn off to restore Classic transport.",
-            "Eksperymentalne. Zaimportuj własny plik RP i włącz ręcznie LocalDevVPN. Anisette wymaga AltServera lub zaufanego serwera v3. Wyłącz opcję, aby wrócić do transportu Classic.")
+        case .tunnel: return spinText("Experimental. Import your RP file. SpinTunnel requires Apple-authorized Network Extension profiles. Anisette requires AltServer or a trusted v3 server. Turn off to restore Classic transport.",
+            "Eksperymentalne. Zaimportuj własny plik RP. SpinTunnel wymaga profili z uprawnieniami Network Extension od Apple. Anisette wymaga AltServera lub zaufanego serwera v3. Wyłącz opcję, aby wrócić do transportu Classic.")
         case .days: return spinText("iOS decides when background tasks run. Keep your chosen transport available.",
                                      "iOS wybiera moment wykonania zadania. Zapewnij dostęp do wybranego połączenia.")
         case .cellular: return spinText("Applies to IPA downloads, sources, dependencies and release checks. Also controls Anisette v3.",
@@ -117,16 +117,6 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
             control.addTarget(self, action: #selector(localChanged), for: .valueChanged)
             cell.accessoryView = control
             cell.selectionStyle = .none
-        case .shortcut:
-            let control = UISwitch()
-            control.tag = path.section
-            control.isOn = defaults.bool(forKey: "spin.shortcut")
-            control.addTarget(self, action: #selector(toggle(_:)), for: .valueChanged)
-            cell.accessoryView = control
-            cell.selectionStyle = .none
-            cell.textLabel?.text = "Refresh All → SpinTunnel"
-            cell.detailTextLabel?.text = spinText("Only enable after creating your trusted SpinTunnel shortcut. Requires local mode and Anisette v3.",
-                "Najpierw utwórz własny zaufany skrót SpinTunnel. Wymaga trybu lokalnego i Anisette v3.")
         case .anisette:
             cell.textLabel?.text = "Anisette v3"
             cell.detailTextLabel?.text = defaults.string(forKey: "spin.v3") ?? "AltServer"
@@ -202,9 +192,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     }
 
     @objc private func toggle(_ sender: UISwitch) {
-        if sender.tag == Row.shortcut.rawValue {
-            defaults.set(sender.isOn, forKey: "spin.shortcut")
-        } else if sender.tag == Row.cellular.rawValue {
+        if sender.tag == Row.cellular.rawValue {
             defaults.set(sender.isOn, forKey: "spin.cellularDownloads")
         } else {
             defaults.set(sender.isOn, forKey: "spin.checkUpdates")
@@ -221,7 +209,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
                     guard let client = try OnDeviceClient.selected(), let identifier = Bundle.main.bundleIdentifier,
                           let file = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
                           let embedded = ALTProvisioningProfile(data: try Data(contentsOf: file)) else { throw SpinDeviceFailure.record }
-                    let profiles = try await client.installedProvisioningProfiles()
+                    let profiles = try await client.withTransport { try await client.installedProvisioningProfiles() }
                     let dates = profiles.filter { $0.bundleIdentifier == identifier && $0.teamIdentifier == embedded.teamIdentifier }
                         .map { $0.expirationDate }.sorted(by: >)
                     guard !dates.isEmpty else { throw SpinDeviceFailure.service }

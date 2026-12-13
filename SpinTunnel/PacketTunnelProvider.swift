@@ -59,6 +59,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)? = nil) {
         queue.async {
+            if let token = self.token, messageData == Data("stop:".utf8) + token {
+                self.close()
+                completionHandler?(nil)
+                self.cancelTunnelWithError(nil)
+                return
+            }
             guard messageData == self.token, self.lifetime?.expired(at: self.now) == false else {
                 completionHandler?(nil)
                 return

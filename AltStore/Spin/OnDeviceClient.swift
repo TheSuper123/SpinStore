@@ -60,6 +60,12 @@ final class OnDeviceClient: Sendable
 
     func installApp(ipaURL: URL, bundleIdentifier: String, progress: Progress) async throws
     {
+        try await withTransport {
+            try await self.transfer(ipaURL: ipaURL, progress: progress)
+        }
+    }
+
+    private func transfer(ipaURL: URL, progress: Progress) async throws {
         progress.totalUnitCount = 100
 
         let stagingPath = "/PublicStaging/\(UUID().uuidString).ipa"
@@ -351,7 +357,7 @@ enum SpinDeviceFailure: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .record: return spinText("Import a trusted RP pairing file for this device.", "Zaimportuj zaufany plik parowania RP dla tego urządzenia.")
-        case .tunnel: return spinText("Start LocalDevVPN and retry.", "Uruchom LocalDevVPN i spróbuj ponownie.")
+        case .tunnel: return spinText("Check SpinTunnel permissions and other active VPNs.", "Sprawdź uprawnienia SpinTunnel i inne aktywne VPN.")
         case .service: return spinText("Device service failed. Check pairing and active app limits.", "Błąd usługi urządzenia. Sprawdź parowanie i limit aktywnych aplikacji.")
         }
     }
@@ -366,4 +372,118 @@ private enum OnDeviceError {
     static func pairingNotTrusted(ffiError: UnsafeMutablePointer<IdeviceFfiError>) -> SpinDeviceFailure { consume(ffiError, .record) }
     static func connectionFailed(ffiError: UnsafeMutablePointer<IdeviceFfiError>) -> SpinDeviceFailure { consume(ffiError, .tunnel) }
     static func serviceFailed(ffiError: UnsafeMutablePointer<IdeviceFfiError>) -> SpinDeviceFailure { consume(ffiError, .service) }
+}
+
+import NetworkExtension
+
+extension OnDeviceClient {
+    func withTransport<T>(_ work: @escaping () async throws -> T) async throws -> T {
+        if television != nil { return try await work() }
+        guard #available(iOS 17, *) else { throw SpinDeviceFailure.tunnel }
+        return try await SpinNativeTunnel.shared.run(work)
+    }
+}
+
+@available(iOS 17, *)
+private actor SpinNativeTunnel {
+    static let shared = SpinNativeTunnel()
+    private var busy = false
+
+    // Serialize the entire AFC/install or profile/write/read sequence, not individual packets.
+    func run<T>(_ work: @escaping () async throws -> T) async throws -> T {
+        let deadline = ProcessInfo.processInfo.systemUptime + 180
+        while busy {
+            guard ProcessInfo.processInfo.systemUptime < deadline else { throw URLError(.timedOut) }
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
+        busy = true
+        defer { busy = false }
+        try Task.checkCancellation()
+        guard let app = Bundle.main.bundleIdentifier else { throw SpinDeviceFailure.tunnel }
+        let provider = app + ".tunnel"
+        let managers = try await NETunnelProviderManager.loadAllFromPreferences()
+        let existing = managers.first { ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == provider }
+        let manager = existing ?? NETunnelProviderManager()
+        // A previous process may have died. Let the extension's watchdog retire its session.
+        if existing != nil {
+            for _ in 0..<70 where manager.connection.status != .disconnected && manager.connection.status != .invalid {
+                try await Task.sleep(nanoseconds: 500_000_000)
+            }
+        }
+        guard [.disconnected, .invalid].contains(manager.connection.status), !Self.otherTunnel() else {
+            throw SpinDeviceFailure.tunnel
+        }
+        if existing == nil || !manager.isEnabled {
+            let config = NETunnelProviderProtocol()
+            config.providerBundleIdentifier = provider
+            config.serverAddress = "10.7.0.1"
+            manager.protocolConfiguration = config
+            manager.localizedDescription = "SpinTunnel"
+            manager.isEnabled = true
+            try await manager.saveToPreferences()
+            try await manager.loadFromPreferences()
+        }
+        guard let session = manager.connection as? NETunnelProviderSession,
+              (manager.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == provider,
+              session.status == .disconnected, !Self.otherTunnel() else { throw SpinDeviceFailure.tunnel }
+        let token = UUID().uuidString
+        try Task.checkCancellation()
+        try session.startTunnel(options: ["session": token as NSString])
+        let pulse = Task {
+            for _ in 0..<17 {
+                try await Task.sleep(nanoseconds: 10_000_000_000)
+                guard session.status == .connected else { return }
+                try session.sendProviderMessage(Data(token.utf8), responseHandler: nil)
+            }
+        }
+        let outcome: Result<T, Error>
+        do {
+            for _ in 0..<60 where session.status != .connected {
+                try await Task.sleep(nanoseconds: 250_000_000)
+            }
+            guard session.status == .connected else { throw SpinDeviceFailure.tunnel }
+            try await OnDeviceClient.waitForTunnel()
+            try Task.checkCancellation()
+            let result = try await work()
+            try Task.checkCancellation()
+            guard session.status == .connected else { throw SpinDeviceFailure.tunnel }
+            outcome = .success(result)
+        } catch { outcome = .failure(error) }
+        pulse.cancel()
+        // A cancelled parent cannot interrupt shutdown. Never stop an unrelated session.
+        let closed = await Task.detached {
+            for _ in 0..<50 {
+                if session.status == .disconnected || session.status == .invalid { return true }
+                if session.status == .connected {
+                    try? session.sendProviderMessage(Data(("stop:" + token).utf8), responseHandler: nil)
+                }
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            return false
+        }.value
+        if !closed, case .success = outcome { throw SpinDeviceFailure.tunnel }
+        return try outcome.get()
+    }
+
+    // Conservative preflight. iOS exposes no complete inventory of another app's VPNs.
+    private static func otherTunnel() -> Bool {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return true }
+        defer { freeifaddrs(list) }
+        var entry = list
+        while let current = entry {
+            let item = current.pointee
+            entry = item.ifa_next
+            guard item.ifa_flags & UInt32(IFF_UP) != 0, let address = item.ifa_addr else { continue }
+            let name = String(cString: item.ifa_name)
+            guard ["utun","ipsec","ppp","tun","tap"].contains(where: { name.hasPrefix($0) }) else { continue }
+            if address.pointee.sa_family == AF_INET { return true }
+            if address.pointee.sa_family == AF_INET6 {
+                let ip = address.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
+                let bytes = withUnsafeBytes(of: ip) { Array($0) }
+                if bytes[0] != 0xfe || bytes[1] & 0xc0 != 0x80 { return true }
+            }
+        }
+        return false
+    }
 }
