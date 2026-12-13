@@ -74,7 +74,11 @@ extension OperationError
     }
     
     static func sourceNotAdded(@Managed _ source: Source, file: String = #fileID, line: UInt = #line) -> OperationError {
-        OperationError(code: .sourceNotAdded, sourceName: $source.name, sourceFile: file, sourceLine: line)
+        sourceNotAdded(name: $source.name, file: file, line: line)
+    }
+
+    static func sourceNotAdded(name: String, file: String = #fileID, line: UInt = #line) -> OperationError {
+        OperationError(code: .sourceNotAdded, sourceName: name, sourceFile: file, sourceLine: line)
     }
     
     static func pledgeRequired(appName: String, file: String = #fileID, line: UInt = #line) -> OperationError {

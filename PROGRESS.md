@@ -37,6 +37,7 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | Keychain, HTTPS, brak telemetrii i automatycznej revokacji | Experimental | Kontrole statyczne, brak pełnego audytu zależności i ruchu |
 | CI macOS, jakość, kontrole bezpieczeństwa, testy, artefakty | Implemented | [Kontrole i testy parowania na macOS](https://github.com/TheSuper123/SpinStore/actions/runs/49112242499/job/151074469760) przeszły. Stan kompilacji poniżej |
 | Pakowanie i SHA-256 | Tested | Syntetyczny katalog aplikacji, sprawdzenie archiwum i odrzucenie profilu |
-| Kompilacja Apple, 64 metody AltTests, rzeczywisty IPA | Blocked | Linux bez Xcode i Apple SDK |
+| Kompilacja Release na iOS i IPA | Tested | [Artefakt CI c600e65](https://github.com/TheSuper123/SpinStore/actions/runs/49112526909) bez podpisu, bez instalacji na urządzeniu |
+| 64 metody AltTests | Experimental | Dodano brakujący przypadek sourceNotAdded do zestawu danych. Wynik należy sprawdzić w zadaniu simulator |
 | README, instalacja, licencje, zgłaszanie błędów | Implemented | Dokumenty i szablon GitHub |
 | Stabilne wydanie | Not implemented | Brak publikacji |

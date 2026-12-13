@@ -231,6 +231,7 @@ extension OperationError
             case .invalidParameters: return .invalidParameters
             case .maximumAppIDLimitReached: return .maximumAppIDLimitReached(appName: "Delta", requiredAppIDs: 2, availableAppIDs: 1, expirationDate: Date())
             case .noSources: return .noSources
+            case .sourceNotAdded: return .sourceNotAdded(name: "Example Source")
             case .openAppFailed: return .openAppFailed(name: "Delta")
             case .missingAppGroup: return .missingAppGroup
             case .serverNotFound: return .serverNotFound
