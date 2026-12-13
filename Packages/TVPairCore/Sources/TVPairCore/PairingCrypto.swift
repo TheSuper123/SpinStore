@@ -161,9 +161,3 @@ public enum TLV8 {
         guard values[6] == Data([state]) else { throw TVPairError.malformed("unexpected TLV state") }
     }
 }
-
-extension Data {
-    /// CryptoKit's ciphertext and Foundation Data slices may retain a nonzero index.
-    /// A raw-buffer copy deliberately establishes zero-based parser offsets.
-    var zeroBased: Data { withUnsafeBytes { Data($0) } }
-}

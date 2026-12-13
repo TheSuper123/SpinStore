@@ -58,3 +58,29 @@ func testEditing() throws {
 }
 try testEditing()
 print("SpinImport tests passed")
+
+func testTVModels() throws {
+    precondition(ServiceKind(bonjourType: "_remotepairing-manual-pairing._tcp") == .manualPairing)
+    precondition(!ServiceKind.airPlay.supportsPairing)
+    let device = AppleTVDevice(id: "simulated", name: "Lab", service: .manualPairing,
+                               hostname: "lab.local", port: 1234, advertisedModel: "AppleTV14,1")
+    precondition(device.deviceFamily == .appleTV && device.endpoint != nil)
+    var state = DiscoveryState()
+    state.update(device)
+    state.update(device)
+    precondition(state.devices.count == 1)
+    state.remove(id: device.id)
+    precondition(state.devices.isEmpty)
+    for host in ["", "not a host", "user@example.org", "fe80::1"] {
+        do {
+            _ = try ConnectionEndpoint(host: host, port: "1234")
+            fatalError("Bad endpoint accepted")
+        } catch TVPairError.invalidEndpoint {}
+    }
+    let metadata = OPACKValue.dictionary(["name": .string("Lab"), "model": .string("AppleTV")])
+    let decoded = try OPACK.decode(OPACK.encode(metadata))
+    precondition(metadata == decoded)
+    precondition(!LogSanitizer.sanitize("pin=123456").contains("123456"))
+}
+try testTVModels()
+print("SpinConnect model and codec tests passed")

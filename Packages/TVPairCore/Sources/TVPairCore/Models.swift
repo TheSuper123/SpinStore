@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 
 public enum TVPairError: Error, LocalizedError, Equatable {
     case invalidEndpoint, timeout, closed, cancelled
