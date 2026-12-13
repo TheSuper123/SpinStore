@@ -46,7 +46,9 @@ class TabBarController: UITabBarController
         
         guard let original = viewControllers, original.count == 5 else { return }
         newsController = original[0]
-        let devices = UINavigationController(rootViewController: SpinDevices(style: .insetGrouped))
+        let deviceList = SpinDevices(style: .insetGrouped)
+        deviceList.enableForegroundRenewals()
+        let devices = UINavigationController(rootViewController: deviceList)
         devices.tabBarItem = UITabBarItem(title: spinText("Devices", "Urządzenia"), image: UIImage(systemName: "tv"), tag: 3)
         viewControllers = [original[2], original[1], original[3], devices, original[4]]
         for (controller, label) in zip(viewControllers ?? [], [spinText("Browse", "Przeglądaj"),
