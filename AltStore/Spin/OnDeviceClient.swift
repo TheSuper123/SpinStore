@@ -9,6 +9,7 @@
 import Foundation
 import Network
 import IDevice
+import TVPairCore
 import AltStoreCore
 import AltSign
 
@@ -51,6 +52,8 @@ final class OnDeviceClient: Sendable
         if let tv = television {
             guard SpinPolicy.privateIPv4(tv.host), tv.port != 0 else { throw SpinDeviceFailure.service }
         }
+        // Validate that the imported Ed25519 public key belongs to the secret key.
+        _ = try PairingRecord.importPlist(pairingFile)
         self.television = television
         self.pairingFileData = pairingFile
     }
@@ -116,6 +119,45 @@ final class OnDeviceClient: Sendable
                 }
             }
         }
+    }
+
+    func installedProvisioningProfiles() async throws -> [ALTProvisioningProfile]
+    {
+        try await self.perform(withService: .misagent) { misagent in
+            // misagent hands back two arrays: the raw bytes of each installed profile, and the length of each one.
+            var rawProfiles: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?
+            var lengths: UnsafeMutablePointer<Int>?
+            var count = 0
+
+            if let copyError = misagent_copy_all(misagent, &rawProfiles, &lengths, &count)
+            {
+                throw OnDeviceError.serviceFailed(ffiError: copyError)
+            }
+            defer { misagent_free_profiles(rawProfiles, lengths, count) }
+
+            var profiles: [ALTProvisioningProfile] = []
+
+            for i in 0 ..< count
+            {
+                guard let bytes = rawProfiles?[i], let length = lengths?[i] else { continue }
+
+                // Copy profiles into Data so the bytes stay valid after they're freed in the defer above.
+                let data = Data(bytes: bytes, count: length)
+                if let profile = ALTProvisioningProfile(data: data)
+                {
+                    profiles.append(profile)
+                }
+            }
+
+            return profiles
+        }
+    }
+
+    func confirmProfiles(_ expected: [ALTProvisioningProfile]) async throws {
+        let installed = try await installedProvisioningProfiles()
+        guard !expected.isEmpty, expected.allSatisfy({ candidate in
+            candidate.expirationDate > Date() && installed.contains { $0.data == candidate.data }
+        }) else { throw SpinDeviceFailure.service }
     }
 
     static func waitForTunnel() async throws {

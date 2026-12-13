@@ -80,6 +80,9 @@ class RefreshAppOperation: ResultOperation<InstalledApp>
                             guard !self.isCancelled else { throw OperationError.cancelled }
                             try await client.installProvisioningProfile(profile)
                         }
+                        guard !self.isCancelled else { throw OperationError.cancelled }
+                        try await client.confirmProfiles(extensions + [primary])
+                        guard !self.isCancelled else { throw OperationError.cancelled }
                         complete()
                     } catch { self.finish(.failure(error)) }
                 }

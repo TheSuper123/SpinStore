@@ -469,6 +469,7 @@ private extension SpinDevices {
                         }
                         try Task.checkCancellation()
                         try await client.installProvisioningProfile(profile)
+                        try await client.confirmProfiles([profile])
                         entries[index] = TVRenewal(identifier: item.identifier, team: item.team, serial: item.serial,
                                                    refreshed: profile.creationDate, expires: profile.expirationDate, retry: nil)
                     } catch {

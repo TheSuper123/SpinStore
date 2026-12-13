@@ -63,7 +63,7 @@ class FetchAnisetteDataOperation: ResultOperation<ALTAnisetteData>
                     switch result
                     {
                     case .failure(let error):
-                        Logger.sideload.error("Failed to send anisette data request. \(error.localizedDescription, privacy: .public)")
+                        Logger.sideload.error("Failed to send anisette data request.")
                         self.finish(.failure(error))
                         
                     case .success:
@@ -72,11 +72,11 @@ class FetchAnisetteDataOperation: ResultOperation<ALTAnisetteData>
                             switch result
                             {
                             case .failure(let error): 
-                                Logger.sideload.error("Failed to receive anisette data response. \(error.localizedDescription, privacy: .public)")
+                                Logger.sideload.error("Failed to receive anisette data response.")
                                 self.finish(.failure(error))
                                 
                             case .success(.error(let response)): 
-                                Logger.sideload.error("Failed to receive anisette data. \(response.error.localizedDescription, privacy: .public)")
+                                Logger.sideload.error("Failed to receive anisette data.")
                                 self.finish(.failure(response.error))
                                 
                             case .success(.anisetteData(let response)):
@@ -158,6 +158,9 @@ private final class AnisetteServerManager: NSObject, URLSessionTaskDelegate {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
 
         let response: Response = try await self.send(URLRequest(url: clientInfoURL), decoder: decoder, anisetteServerURL: serverURL)
+        guard [response.clientInfo, response.userAgent].allSatisfy({
+            !$0.isEmpty && $0.utf8.count <= 2048 && $0.rangeOfCharacter(from: .controlCharacters) == nil
+        }) else { throw SpinServiceError.anisette }
 
         // 2. Provision against this server unless we have a cached anisette identifier + adi.pb with the same client info.
         // A cached adi.pb from a different anisette implementation is no longer accepted, so discard it when the client info changes.
@@ -307,6 +310,7 @@ private final class AnisetteServerManager: NSObject, URLSessionTaskDelegate {
         socketRequest.timeoutInterval = 30
 
         let socket = self.session.webSocketTask(with: socketRequest)
+        socket.maximumMessageSize = 1_048_576
         socket.resume()
 
         defer { socket.cancel(with: .normalClosure, reason: nil) }

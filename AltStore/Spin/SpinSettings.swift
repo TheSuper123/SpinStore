@@ -168,8 +168,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
         case .diagnostics:
             cell.textLabel?.text = "AltServer · \(ServerManager.shared.discoveredServers.count)"
             cell.detailTextLabel?.text = "Anisette · " + (SpinEndpoint.selected?.host ?? "AltServer") + "\n" + spinText("Background access", "Dostęp w tle") + (UIApplication.shared.backgroundRefreshStatus == .available ? " ✓" : " –")
-            cell.selectionStyle = .none
-            cell.accessoryType = .none
+            cell.accessoryType = .disclosureIndicator
             let formatter = DateFormatter()
             formatter.dateStyle = .medium
             formatter.timeStyle = .long
@@ -216,6 +215,26 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: true)
         switch Row.allCases[path.section] {
+        case .diagnostics:
+            Task {
+                do {
+                    guard let client = try OnDeviceClient.selected(), let identifier = Bundle.main.bundleIdentifier,
+                          let file = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+                          let embedded = ALTProvisioningProfile(data: try Data(contentsOf: file)) else { throw SpinDeviceFailure.record }
+                    let profiles = try await client.installedProvisioningProfiles()
+                    let dates = profiles.filter { $0.bundleIdentifier == identifier && $0.teamIdentifier == embedded.teamIdentifier }
+                        .map { $0.expirationDate }.sorted(by: >)
+                    guard !dates.isEmpty else { throw SpinDeviceFailure.service }
+                    let message = dates.map { DateFormatter.localizedString(from: $0, dateStyle: .long, timeStyle: .long) }.joined(separator: "\n")
+                    let alert = UIAlertController(title: spinText("Installed SpinStore profiles", "Zainstalowane profile SpinStore"), message: message, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default))
+                    present(alert, animated: true)
+                } catch {
+                    let alert = UIAlertController(title: "SpinTunnel", message: spinText("Cannot read profiles. Check local mode, pairing and VPN.", "Nie można odczytać profili. Sprawdź tryb lokalny, parowanie i VPN."), preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default))
+                    present(alert, animated: true)
+                }
+            }
         case .liveContainer: exportCertificate()
         case .anisette:
             let alert = UIAlertController(title: "Anisette v3", message: spinText(
@@ -292,6 +311,7 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
                 let handle = try FileHandle(forReadingFrom: url)
                 defer { try? handle.close() }
                 guard let data = try handle.read(upToCount: 65537), SpinPairing.valid(data) else { throw SpinDeviceFailure.record }
+                _ = try OnDeviceClient(pairingFile: data)
                 Keychain.shared.spinPairing = data
                 guard Keychain.shared.spinPairing == data else { throw SpinDeviceFailure.record }
                 reload()
