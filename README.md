@@ -9,8 +9,12 @@ SpinStore 1.0.0 jest rozwijanym forkiem [AltStore Classic](https://github.com/al
 
 - W My Apps wybierz plik IPA, zmień nazwę lub identyfikator i zaznacz rozszerzenia do zachowania. Zmiana identyfikatora może odciąć dostęp do danych poprzedniej instalacji.
 - Dodaj własne źródło HTTPS w Sources. Link `spinstore://install?url=https%3A%2F%2Fexample.org%2Fapp.ipa` ilustruje format importu. Używaj zaufanego adresu IPA.
-- W Settings → SpinStore ustaw interwał SpinRefresh od 1 do 6 dni, sprawdź historię lub włącz pobieranie przez sieć komórkową. Domyślnie po 5 dniach lub dobę przed wygaśnięciem aplikacja próbuje odnowić aktywne podpisy, w tym własny. iOS decyduje o czasie wykonania. Domyślnie wymagany jest AltServer. [Tryb eksperymentalny iOS 17+](docs/INSTALL.md#tryb-lokalny-ios-17) używa pliku RP, LocalDevVPN i Anisette v3. W razie opóźnień otwórz aplikację i użyj Refresh All.
+- W Settings → SpinStore ustaw interwał SpinRefresh od 1 do 6 dni, sprawdź historię lub włącz pobieranie przez sieć komórkową. Domyślnie po 5 dniach lub dobę przed wygaśnięciem aplikacja próbuje odnowić aktywne podpisy, w tym własny. iOS decyduje o czasie wykonania. Domyślnie wymagany jest AltServer. [Tryb eksperymentalny iOS 17+](docs/INSTALL.md#tryb-lokalny-ios-17) używa pliku RP, wbudowanego SpinTunnel i Anisette v3. W razie opóźnień otwórz aplikację i użyj Refresh All.
 - Devices zawiera eksperymentalne parowanie Apple TV przez sieć lokalną. Po sparowaniu można wybrać IPA już podpisane dla tego TV. Instalacja wymaga testów sprzętowych. Dostępna jest opcjonalna rejestracja TV i App ID przy podpisywaniu.
+
+## Beta 2
+
+[SpinTunnel Native](docs/SPINTUNNEL.md) wymaga prawidłowych profili dla aplikacji i rozszerzenia. [SpinInstall Web i macierz zgodności](docs/DISTRIBUTION.md) opisują blokady instalacji z Safari. [Źródła witryny](web/) działają bez formularza logowania.
 
 ## Beta i weryfikacja
 

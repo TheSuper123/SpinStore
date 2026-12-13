@@ -1,4 +1,4 @@
-# SpinStore 1.0.0 beta 1 — testy urządzeń
+# SpinStore 1.0.0 beta 2 — testy urządzeń
 
 Status wszystkich prób sprzętowych pozostaje **niewykonany**. Użyj własnych urządzeń testowych, konta testowego i niepoufnych aplikacji. Zapisuj SHA, model, wersję systemu, godzinę, sieć, oczekiwany i rzeczywisty wynik. Nigdy nie załączaj plików RP, P12, profili, PIN, UDID, haseł ani danych ADI do raportu.
 
@@ -10,17 +10,16 @@ Powtórz osobno na obu urządzeniach z iOS lub iPadOS 17+.
 2. Włącz tryb deweloperski, uruchom SpinStore i nadaj uprawnienia LAN i powiadomień. Zapisz datę ważności profilu w Diagnostics. Upewnij się, że działają dotychczasowe aplikacje na tym samym koncie.
 3. Sprawdź logowanie Apple ID z własnym AltServerem i obsługę 2FA. Przerwij przy komunikacie o limicie certyfikatów. Nie unieważniaj innych certyfikatów.
 4. W Settings → SpinStore zaimportuj własny plik Remote Pairing. Sprawdź odmowę dla uszkodzonej kopii. Włącz tryb lokalny i wskaż zaufany serwer Anisette v3 przez HTTPS. Operator otrzymuje dane aktywacji. Wyłącz AltServer i odłącz komputer.
-5. Uruchom LocalDevVPN. Stuknij Diagnostics i porównaj listę dat z profilem osadzonym w aplikacji. Importuj testowe IPA z Plików. Zapisz dane testowe. Użyj Refresh i Refresh All. Po restarcie sprawdź zachowanie danych, identyfikatora oraz faktyczną datę profilu z urządzenia. Sprawdź odnowienie SpinStore. Porównaj z historią.
+5. Zatwierdź komunikat systemowy VPN podczas pierwszej operacji. Stuknij Diagnostics i porównaj listę dat z profilem osadzonym w aplikacji. Importuj testowe IPA z Plików. Zapisz dane testowe. Użyj Refresh i Refresh All. Po restarcie sprawdź zachowanie danych, identyfikatora oraz faktyczną datę profilu z urządzenia. Sprawdź odnowienie SpinStore. Porównaj z historią.
 6. Powtórz bez Wi-Fi na LTE i 5G z włączonym pobieraniem komórkowym. Sprawdź osobno logowanie, serwer v3, pobranie IPA, podpis, instalację i odnowienie. Wyłącz zgodę i potwierdź blokadę pobrań. Zgoda aplikacji nie obejmuje wszystkich połączeń AltSign.
 7. Pozostaw interwał pięciu dni. Sprawdź ostrzeżenia, wykonanie w tle i po powrocie. Po błędzie sprawdź termin ponowienia. iOS nie gwarantuje uruchomienia zadania. Nie czekaj na utratę podpisu, jeśli test nie powiedzie się.
 
-## Skrót SpinTunnel
+## SpinTunnel Native
 
-Wymaga wersji LocalDevVPN udostępniającej Start i Stop. Używaj wyłącznie własnego skrótu i nie uruchamiaj go w trakcie używania innego VPN. Akcja kontrolna sprawdza adres interfejsu i nie identyfikuje właściciela.
-
-1. W Skrótach utwórz skrót o dokładnej nazwie SpinTunnel. Wywołaj Check SpinTunnel interface. Dla aktywnego interfejsu uruchom tylko Wait for LocalDevVPN and refresh with SpinStore i zakończ bez Stop.
-2. Przy braku interfejsu i po upewnieniu się, że nie ma innego VPN, uruchom Start LocalDevVPN. Wywołaj Wait for LocalDevVPN and refresh with SpinStore i zapisz wynik logiczny. Wywołaj Stop LocalDevVPN dla rozpoczętej przez siebie sesji również dla wyniku fałszywego. Dopiero potem pokaż wynik. Nie używaj akcji odłączającej dowolny VPN.
-3. W SpinStore włącz Refresh All → SpinTunnel. Naciśnij Refresh All. Zmierz stan VPN przed i po sukcesie oraz po błędzie serwera. Powtórz przy błędnym RP, utracie sieci, przekroczeniu czasu i anulowaniu. Przy przerwaniu całego skrótu lub zakończeniu procesu przez iOS Stop może się nie wykonać. Sprawdź ręcznie. Zadania w tle nie otwierają Skrótów.
+1. Zweryfikuj podpis i obydwa profile według docs/SPINTUNNEL.md. Usuń z testu zależność od LocalDevVPN i Skrótów. Sprawdź odmowę i zgodę systemową.
+2. Przy Install, Refresh, Refresh All oraz pięciodniowym odnowieniu zmierz stan przed, podczas i po transferze. Zweryfikuj, że połączenia internetowe i DNS nie przechodzą przez tunel. Sprawdź brak aktywacji VPN przy transferze na TV.
+3. Przetestuj błędy HTTP 403 i 503, Anisette, podpisu, instalacji, utratę sieci i anulowanie. Po zamknięciu procesu sprawdź zanik tunelu po czasie watchdog i bezpieczny ponowny start. Sprawdź odrzucenie sesji przy aktywnym innym VPN na kontrolowanym urządzeniu.
+4. Sprawdź brak instalacji dla nieuprawnionego kanału w Safari. Upewnij się, że strona nie żąda hasła, pliku RP ani profilu.
 
 ## Apple TV i MuTube
 

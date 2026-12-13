@@ -1,4 +1,13 @@
-# SpinStore v1.0.0-beta.1
+# SpinStore v1.0.0-beta.2
+
+Unsigned experimental build. No hardware validation. Network Extension profiles required for both the app and the embedded provider. Direct Safari installation is unavailable.
+
+- Added a native packet tunnel for local device transfers, session ownership messages and provider watchdog.
+- Kept Apple TV on the LAN transport.
+- Added beta release detection, notifications and SHA-256 checks.
+- Added bilingual web source and distribution compatibility notes.
+
+## SpinStore v1.0.0-beta.1
 
 Unsigned experimental iOS build. Requires valid Apple signing. Physical iPhone, iPad and Apple TV tests are pending. Read HARDWARE-TESTS.md before installation.
 

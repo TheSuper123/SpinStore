@@ -81,7 +81,7 @@ jobs:
 
   beta:
     needs: [checks, simulator, unsigned]
-    if: github.event_name == 'push' && github.repository == 'TheSuper123/SpinStore' && github.ref == 'refs/heads/development/spinstore' && startsWith(github.event.head_commit.message, '[beta.1] ')
+    if: github.event_name == 'push' && github.repository == 'TheSuper123/SpinStore' && github.ref == 'refs/heads/development/spinstore' && startsWith(github.event.head_commit.message, '[beta.2] ')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -110,7 +110,7 @@ jobs:
           done
           test "${verified:-no}" = yes
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/development/spinstore" --jq .object.sha)" = "$GITHUB_SHA"
-          test -z "$(git ls-remote --tags origin refs/tags/v1.0.0-beta.1)"
-          gh release create v1.0.0-beta.1 --target "$GITHUB_SHA" --prerelease \
-            --title "SpinStore 1.0.0 beta 1 — unsigned, hardware testing required" \
+          test -z "$(git ls-remote --tags origin refs/tags/v1.0.0-beta.2)"
+          gh release create v1.0.0-beta.2 --target "$GITHUB_SHA" --prerelease \
+            --title "SpinStore 1.0.0 beta 2 — unsigned, hardware testing required" \
             --notes-file CHANGELOG.md SpinStore.ipa SHA256SUMS.txt CHANGELOG.md PROGRESS.md HARDWARE-TESTS.md

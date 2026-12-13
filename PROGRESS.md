@@ -11,7 +11,6 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | PL i EN, pełny rebranding ekranów | Experimental | Nowe ekrany dwujęzyczne, część Classic pozostaje angielska i zawiera oznaczenia upstream |
 | Liquid Glass | Not implemented | Natywne kontrolki bez osobnego wdrożenia lub testu efektów |
 | Brak opłat za SpinStore, reklam i AppCenter | Implemented | Usunięty SDK, ukryta sekcja Patreon. Zewnętrzne źródła mogą mieć własne ograniczenia |
-| SpinTunnel, automatyczny start, gotowość, cleanup, timeout VPN | Blocked | Brak potwierdzonego uprawnienia NetworkExtension i API własności sesji zewnętrznej. Skróty opisane w docs/INSTALL.md |
 | SpinRefresh co 5 dni, interwał 1–6, próg i odstępy ponowień | Tested | Swift na Linuksie i macOS, testy granic czasu |
 | BGAppRefreshTask, start, powrót, anulowanie, limit czasu | Experimental | Brak testu harmonogramu iOS |
 | Refresh, Refresh All, odnowienie siebie i Skróty | Experimental | Classic lub IDevice. Brak testu podpisu i zachowania danych |
@@ -24,10 +23,9 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | Profil tvOS, podpisanie i odnowienie | Experimental | Opcjonalna jawna rejestracja App ID i TV, bez rozszerzeń. Odnowienie przy wykryciu na dowolnej karcie aktywnej aplikacji. Brak testu usług Apple i sprzętu |
 | Transport OnDeviceClient i Anisette v3 | Experimental | iOS 17+, import RP, serwer wybrany przez użytkownika. Bez testu logowania, instalacji, odnowienia |
 | Parowanie RP iOS w samej aplikacji | Not implemented | Potrzebny plik z zaufanego narzędzia. Classic używa nowszego protokołu AltServer |
-| Test gotowości SpinTunnel w Skrótach | Experimental | Interfejs i połączenie TCP, bez potwierdzenia na urządzeniu |
 | Pierwsza instalacja bez komputera z Safari | Blocked | GitHub nie zapewnia indywidualnego podpisu ani autoryzacji dystrybucji |
 | Pierwsza instalacja przez Xcode | Experimental | Instrukcja w docs/INSTALL.md. Potrzebny Mac i właściwe profile |
-| Instalacja i odnowienie po Wi-Fi | Experimental | Classic lub transport lokalny z ręcznie uruchomionym VPN |
+| Instalacja i odnowienie po Wi-Fi | Experimental | Classic lub transport lokalny z natywnym VPN |
 | Zgoda na LTE/5G dla pobierania | Implemented | Sesje URLSession dla IPA, zależności, źródeł i GitHuba |
 | Pełna instalacja i odnowienie wyłącznie przez LTE/5G | Not implemented | Brak potwierdzenia trasy tunelu i kontroli wszystkich sesji usług Apple |
 | IPA z Plików, adresu HTTPS, własne repozytoria | Implemented | Import Classic i schemat spinstore |
@@ -51,9 +49,19 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 
 | Obszar | Status | Zakres |
 |---|---|---|
-| Refresh All → skrót SpinTunnel | Experimental | Wymaga ręcznego skonfigurowania skrótu i zgodnej wersji LocalDevVPN. Wynik logiczny i anulowanie operacji po limicie czasu |
-| Sterowanie własnym VPN i awaryjne zamknięcie obcego procesu | Blocked | Brak potwierdzenia uprawnienia NetworkExtension i mechanizmu własności sesji zewnętrznej |
 | SpinRefresh | Experimental | Odczyt Misagent po odnowieniu, diagnostyka dat i ponowienia przy odzyskaniu sieci |
 | Walidacja plików RP | Implemented | Kontrola klucza publicznego Ed25519 przy imporcie |
 | Wydanie beta | Experimental | Wymaga przejścia kontroli, symulatora, kompilacji, weryfikacji pochodzenia i zgodności SHA z gałęzią |
 | Próby na sprzęcie | Not implemented | Scenariusze w HARDWARE-TESTS.md. Brak wyników sprzętowych |
+
+## Faza 4 · beta.2
+
+| Funkcja | Status | Dowód i ograniczenie |
+|---|---|---|
+| SpinTunnel Native | Experimental | Target NEPacketTunnelProvider i zarządzanie sesją. Brak testu podpisanego urządzenia |
+| Filtrowanie pakietów, czas życia | Tested | Syntetyczne pakiety i granice czasowe w Swift. Bez testu systemowego VPN |
+| SpinRefresh przez SpinTunnel | Experimental | Używa lokalnego klienta po przygotowaniu profili. Brak testu LTE/5G i samoodnowienia |
+| SpinInstall Web | Blocked | Brak autoryzacji Apple i podpisanej dystrybucji internetowej |
+| GitHub Pages | Blocked | Pliki web i workflow gotowe. Tworzenie witryny zwróciło 403, wymagana aktywacja przez administratora |
+| Rozpoznawanie urządzenia | Tested | Testy Node dla iPhone, iPad i Mac. Brak potwierdzenia kwalifikacji Apple |
+| Aktualizacje | Experimental | Porównanie wersji beta, powiadomienia i SHA-256 w aplikacji. Atestacja w CI i skrypcie, bez automatycznej instalacji |
