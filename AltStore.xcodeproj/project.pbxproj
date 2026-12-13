@@ -487,6 +487,9 @@
 		D5FD4EC52A952EAD0097BEE8 /* AltWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5FD4EC42A952EAD0097BEE8 /* AltWidgetBundle.swift */; };
 		D5FD4EC92A9530C00097BEE8 /* AppSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5FD4EC82A9530C00097BEE8 /* AppSnapshot.swift */; };
 		D5FD4ECB2A9532960097BEE8 /* DatabaseManager+Async.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5FD4ECA2A9532960097BEE8 /* DatabaseManager+Async.swift */; };
+		AB4B00000000000000000002 = {isa = PBXBuildFile; fileRef = AB4B00000000000000000001; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AB4B00000000000000000005 = {isa = PBXBuildFile; fileRef = AB4B00000000000000000003; };
+		AB4B00000000000000000006 = {isa = PBXBuildFile; fileRef = AB4B00000000000000000004; };
 /* End PBXBuildFile section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -544,6 +547,7 @@
 			remoteGlobalIDString = BFD247692284B9A500981D42;
 			remoteInfo = AltStore;
 		};
+		AB4B0000000000000000000C = {isa = PBXContainerItemProxy; containerPortal = BFD247622284B9A500981D42; proxyType = 1; remoteGlobalIDString = AB4B0000000000000000000B; remoteInfo = SpinTunnel; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -588,6 +592,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				BF989177250AABF4002ACF50 /* AltWidgetExtension.appex in Embed Foundation Extensions */,
+				AB4B00000000000000000002,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1127,6 +1132,9 @@
 		D5FD4ECA2A9532960097BEE8 /* DatabaseManager+Async.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DatabaseManager+Async.swift"; sourceTree = "<group>"; };
 		EA79A60285C6AF5848AA16E9 /* Pods-AltStore.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AltStore.debug.xcconfig"; path = "Target Support Files/Pods-AltStore/Pods-AltStore.debug.xcconfig"; sourceTree = "<group>"; };
 		FC3822AB1C4CF1D4CDF7445D /* Pods_AltServer.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_AltServer.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB4B00000000000000000001 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SpinTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB4B00000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinTunnel/Loopback.swift; sourceTree = SOURCE_ROOT; };
+		AB4B00000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinTunnel/PacketTunnelProvider.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1266,6 +1274,7 @@
 				ABCD1234ABCD1234ABCD0006 /* SpinSettings.swift */,
 				ABCD1234ABCD1234ABCD0004 /* SpinRefresh.swift */,
 				BBCC1234BBCC1234ABCD0004 /* OnDeviceClient.swift */,
+				AB4B00000000000000000003, AB4B00000000000000000004,
 				ABCD1234ABCD1234ABCD0002 /* SpinPolicy.swift */,
 				ABCD1234ABCD1234ABCD0000 /* SpinDevices.swift */,
 				AACD1234ABCD1234ABCD0002 /* SpinNotices.txt */,
@@ -1883,6 +1892,7 @@
 				BF18BFE724857D7900DD5981 /* AltDaemon */,
 				BF66EE7E2501AE50007EE018 /* AltStoreCore.framework */,
 				BF989167250AABF3002ACF50 /* AltWidgetExtension.appex */,
+				AB4B00000000000000000001,
 				BFF7C904257844C900E55F36 /* AltXPC.xpc */,
 				D586D39828EF58B0000E101F /* AltTests.xctest */,
 				D5FB7A132AA284BE00EF863D /* altjit */,
@@ -2602,6 +2612,7 @@
 			dependencies = (
 				BF66EE842501AE50007EE018 /* PBXTargetDependency */,
 				BF989176250AABF4002ACF50 /* PBXTargetDependency */,
+				AB4B0000000000000000000D,
 			);
 			name = AltStore;
 			packageProductDependencies = (D10BAAAB11C2000000000002,D20BAAAB11C2000000000002,);
@@ -2670,6 +2681,7 @@
 			productReference = D5FB7A132AA284BE00EF863D /* altjit */;
 			productType = "com.apple.product-type.tool";
 		};
+		AB4B0000000000000000000B = {isa = PBXNativeTarget; buildConfigurationList = AB4B0000000000000000000A; buildPhases = (AB4B00000000000000000007,); buildRules = (); dependencies = (); name = SpinTunnel; productName = SpinTunnel; productReference = AB4B00000000000000000001; productType = "com.apple.product-type.app-extension"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -2765,6 +2777,7 @@
 				BF18BFE624857D7900DD5981 /* AltDaemon */,
 				BF66EE7D2501AE50007EE018 /* AltStoreCore */,
 				BF989166250AABF3002ACF50 /* AltWidgetExtension */,
+				AB4B0000000000000000000B,
 				BFF7C903257844C900E55F36 /* AltXPC */,
 				D5FB7A122AA284BE00EF863D /* AltJIT */,
 				D586D39728EF58B0000E101F /* AltTests */,
@@ -3429,6 +3442,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AB4B00000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AB4B00000000000000000005, AB4B00000000000000000006,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -3467,6 +3481,7 @@
 			target = BFD247692284B9A500981D42 /* AltStore */;
 			targetProxy = D586D39C28EF58B0000E101F /* PBXContainerItemProxy */;
 		};
+		AB4B0000000000000000000D = {isa = PBXTargetDependency; target = AB4B0000000000000000000B; targetProxy = AB4B0000000000000000000C; };
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
@@ -3943,7 +3958,7 @@
 				CODE_SIGN_ENTITLEMENTS = AltWidget/AltWidgetExtension.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_ASSET_PATHS = AltWidget/Previews.xcassets;
 				DEVELOPMENT_TEAM = "";
@@ -3975,7 +3990,7 @@
 				CODE_SIGN_ENTITLEMENTS = AltWidget/AltWidgetExtension.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_ASSET_PATHS = AltWidget/Previews.xcassets;
 				DEVELOPMENT_TEAM = "";
 				INFOPLIST_FILE = AltWidget/Info.plist;
@@ -4135,7 +4150,7 @@
 				CODE_SIGN_ENTITLEMENTS = AltStore/AltStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = AltStore/Info.plist;
@@ -4170,7 +4185,7 @@
 				CODE_SIGN_ENTITLEMENTS = AltStore/AltStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = AltStore/Info.plist;
@@ -4387,6 +4402,8 @@
 			};
 			name = Release;
 		};
+		AB4B00000000000000000008 = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = SpinTunnel/SpinTunnel.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 32; INFOPLIST_FILE = SpinTunnel/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0.0; PRODUCT_BUNDLE_IDENTIFIER = com.marcel.spinstore.tunnel; PRODUCT_NAME = SpinTunnel; SDKROOT = iphoneos; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		AB4B00000000000000000009 = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = SpinTunnel/SpinTunnel.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 32; INFOPLIST_FILE = SpinTunnel/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0.0; PRODUCT_BUNDLE_IDENTIFIER = com.marcel.spinstore.tunnel; PRODUCT_NAME = SpinTunnel; SDKROOT = iphoneos; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -4498,6 +4515,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		AB4B0000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (AB4B00000000000000000008, AB4B00000000000000000009,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */

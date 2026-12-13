@@ -21,9 +21,9 @@ require("fetch" in info["UIBackgroundModes"], "Missing background mode")
 for entitlements in ["AltStore/AltStore.entitlements", "AltWidget/AltWidgetExtension.entitlements"]:
     require(plist(entitlements)["com.apple.security.application-groups"] == ["group." + root], entitlements)
 project = Path("AltStore.xcodeproj/project.pbxproj").read_text()
-for suffix in ["", ".widget"]:
+for suffix in ["", ".widget", ".tunnel"]:
     require(project.count(f"PRODUCT_BUNDLE_IDENTIFIER = {root}{suffix};") == 2, "Bundle ID mismatch")
-require(project.count("MARKETING_VERSION = 1.0.0;") == 4, "Version mismatch")
+require(project.count("MARKETING_VERSION = 1.0.0;") == 6, "Version mismatch")
 for source in Path("AltStore/Spin").glob("*.swift"):
     require(project.count(f"/* {source.name} in Sources */") == 2, str(source))
 require("Packages/IDevice" in project, "IDevice package missing")

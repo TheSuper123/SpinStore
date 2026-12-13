@@ -159,3 +159,23 @@ for enabled in [false,true] {
     }
 }
 print("SpinTunnel shortcut routing passed")
+
+var tcp = Data(count: 40)
+tcp[0] = 0x45
+tcp[3] = 40
+tcp[9] = 6
+tcp[32] = 0x50
+tcp.replaceSubrange(12..<20, with: [10,7,0,0,10,7,0,1])
+let reflected = SpinLoopback.reflect(tcp)!
+precondition(reflected[15] == 1 && reflected[19] == 0 && SpinLoopback.reflect(reflected) == nil)
+for index in [0,3,6,9,12,16,19,32] {
+    var bad = tcp
+    bad[index] = 255
+    precondition(SpinLoopback.reflect(bad) == nil)
+}
+for n in 0..<40 { precondition(SpinLoopback.reflect(tcp.prefix(n)) == nil) }
+var lifetime = SpinLifetime(start: 0, heartbeat: 0)
+precondition(!lifetime.expired(at: 29) && lifetime.expired(at: 30))
+lifetime.heartbeat = 175
+precondition(lifetime.expired(at: 180))
+print("SpinTunnel local packets and watchdog policy passed")

@@ -4,6 +4,7 @@ app=${1:?Pass built AltStore.app}
 out=${2:?Pass a new output directory}
 test -f "$app/Info.plist"
 test -f "$app/AltStore"
+test -f "$app/PlugIns/SpinTunnel.appex/SpinTunnel"
 test ! -e "$app/embedded.mobileprovision"
 python3 - "$app" <<'PY'
 import plistlib, pathlib, sys
