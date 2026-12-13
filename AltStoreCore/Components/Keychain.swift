@@ -47,6 +47,9 @@ public class Keychain
     
     fileprivate let keychain = KeychainAccess.Keychain(service: "com.marcel.spinstore").accessibility(.afterFirstUnlockThisDeviceOnly).synchronizable(false)
     
+    @KeychainItem(key: "spin.rp.v1")
+    public var spinPairing: Data?
+
     @KeychainItem(key: "appleIDEmailAddress")
     public var appleIDEmailAddress: String?
     

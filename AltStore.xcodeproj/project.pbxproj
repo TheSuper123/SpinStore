@@ -9,8 +9,10 @@
 /* Begin PBXBuildFile section */
 		AACD1234ABCD1234ABCD0001 /* SpinNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = AACD1234ABCD1234ABCD0002; };
 		D10BAAAB11C2000000000003 /* TVPairCore in Frameworks */ = {isa = PBXBuildFile; productRef = D10BAAAB11C2000000000002; };
+		D20BAAAB11C2000000000003 /* IDevice in Frameworks */ = {isa = PBXBuildFile; productRef = D20BAAAB11C2000000000002; };
 		ABCD1234ABCD1234ABCD0007 /* SpinSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0006 /* SpinSettings.swift */; };
 		ABCD1234ABCD1234ABCD0005 /* SpinRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0004 /* SpinRefresh.swift */; };
+		BBCC1234BBCC1234ABCD0005 /* OnDeviceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBCC1234BBCC1234ABCD0004 /* OnDeviceClient.swift */; };
 		ABCD1234ABCD1234ABCD0003 /* SpinPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0002 /* SpinPolicy.swift */; };
 		ABCD1234ABCD1234ABCD0001 /* SpinDevices.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD1234ABCD1234ABCD0000 /* SpinDevices.swift */; };
 		0E33F94B8D78AB969FD309A3 /* Pods_AltStoreCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A08F67C18350C7990753F03F /* Pods_AltStoreCore.framework */; };
@@ -489,6 +491,7 @@
 
 /* Begin XCLocalSwiftPackageReference section */
 		D10BAAAB11C2000000000001 /* TVPairCore */ = {isa = XCLocalSwiftPackageReference; relativePath = Packages/TVPairCore; };
+		D20BAAAB11C2000000000001 /* IDevice */ = {isa = XCLocalSwiftPackageReference; relativePath = Packages/IDevice; };
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin PBXContainerItemProxy section */
@@ -647,6 +650,7 @@
 		AACD1234ABCD1234ABCD0002 /* SpinNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = SpinNotices.txt; sourceTree = "<group>"; };
 		ABCD1234ABCD1234ABCD0006 /* SpinSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinSettings.swift; sourceTree = "<group>"; };
 		ABCD1234ABCD1234ABCD0004 /* SpinRefresh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinRefresh.swift; sourceTree = "<group>"; };
+		BBCC1234BBCC1234ABCD0004 /* OnDeviceClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDeviceClient.swift; sourceTree = "<group>"; };
 		ABCD1234ABCD1234ABCD0002 /* SpinPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinPolicy.swift; sourceTree = "<group>"; };
 		ABCD1234ABCD1234ABCD0000 /* SpinDevices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinDevices.swift; sourceTree = "<group>"; };
 		11611D46F8A7C8B928E8156B /* Pods-AltServer.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AltServer.debug.xcconfig"; path = "Target Support Files/Pods-AltServer/Pods-AltServer.debug.xcconfig"; sourceTree = "<group>"; };
@@ -1198,6 +1202,7 @@
 				D533E8BC2727BBEE00A9B5DD /* libfragmentzip.a in Frameworks */,
 				BF66EE852501AE50007EE018 /* AltStoreCore.framework in Frameworks */,
 				D10BAAAB11C2000000000003 /* TVPairCore in Frameworks */,
+				D20BAAAB11C2000000000003 /* IDevice in Frameworks */,
 				2A77E3D272F3D92436FAC272 /* Pods_AltStore.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1260,6 +1265,7 @@
 			children = (
 				ABCD1234ABCD1234ABCD0006 /* SpinSettings.swift */,
 				ABCD1234ABCD1234ABCD0004 /* SpinRefresh.swift */,
+				BBCC1234BBCC1234ABCD0004 /* OnDeviceClient.swift */,
 				ABCD1234ABCD1234ABCD0002 /* SpinPolicy.swift */,
 				ABCD1234ABCD1234ABCD0000 /* SpinDevices.swift */,
 				AACD1234ABCD1234ABCD0002 /* SpinNotices.txt */,
@@ -2598,7 +2604,7 @@
 				BF989176250AABF4002ACF50 /* PBXTargetDependency */,
 			);
 			name = AltStore;
-			packageProductDependencies = (D10BAAAB11C2000000000002,);
+			packageProductDependencies = (D10BAAAB11C2000000000002,D20BAAAB11C2000000000002,);
 			productName = AltStore;
 			productReference = BFD2476A2284B9A500981D42 /* AltStore.app */;
 			productType = "com.apple.product-type.application";
@@ -2743,6 +2749,7 @@
 			mainGroup = BFD247612284B9A500981D42;
 			packageReferences = (
 				D10BAAAB11C2000000000001 /* TVPairCore */,
+				D20BAAAB11C2000000000001 /* IDevice */,
 				D58D5F2C26DFE68E00E55E38 /* XCRemoteSwiftPackageReference "LaunchAtLogin" */,
 				D5FB7A2C2AA2859400EF863D /* XCRemoteSwiftPackageReference "swift-argument-parser" */,
 			);
@@ -3294,6 +3301,7 @@
 				BFD2476E2284B9A500981D42 /* AppDelegate.swift in Sources */,
 				ABCD1234ABCD1234ABCD0007 /* SpinSettings.swift in Sources */,
 				ABCD1234ABCD1234ABCD0005 /* SpinRefresh.swift in Sources */,
+				BBCC1234BBCC1234ABCD0005 /* OnDeviceClient.swift in Sources */,
 				ABCD1234ABCD1234ABCD0003 /* SpinPolicy.swift in Sources */,
 				ABCD1234ABCD1234ABCD0001 /* SpinDevices.swift in Sources */,
 				BF41B806233423AE00C593A3 /* TabBarController.swift in Sources */,
@@ -4513,6 +4521,7 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		D10BAAAB11C2000000000002 /* TVPairCore */ = {isa = XCSwiftPackageProductDependency; package = D10BAAAB11C2000000000001; productName = TVPairCore; };
+		D20BAAAB11C2000000000002 /* IDevice */ = {isa = XCSwiftPackageProductDependency; package = D20BAAAB11C2000000000001; productName = IDevice; };
 		BF088D0E25019ABA008082D9 /* AltSign-Static */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = "AltSign-Static";

@@ -1,0 +1,305 @@
+//
+//  OnDeviceClient.swift
+//  AltStore
+//
+//  Created by Caroline Moore on 8/12/26.
+//  Copyright © 2026 Riley Testut. All rights reserved.
+//
+
+import Foundation
+import Network
+import IDevice
+import AltStoreCore
+import AltSign
+
+/// Installs apps and manages provisioning profiles on this device itself, over the loopback VPN. Each operation opens and closes its own tunnel.
+final class OnDeviceClient: Sendable
+{
+    private static let tunnelHost = "10.7.0.1" // The address LocalDevVPN assigns to this device (must match the VPN's configured address).
+    private static let tunnelPort: UInt16 = 49152 // The fixed port iOS's pairing service listens on.
+
+    private static let tunnelAddress: sockaddr_in = {
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = tunnelPort.bigEndian
+        inet_pton(AF_INET, tunnelHost, &address.sin_addr)
+        return address
+    }()
+
+    private let pairingFileData: Data
+
+    // idevice calls block their thread, so they all run on this shared background queue one at a time.
+    private static let queue = DispatchQueue(label: "com.marcel.spinstore.on-device-client", qos: .userInitiated)
+
+    init(pairingFile: Data) throws
+    {
+        let record: [String: Any]?
+        do
+        {
+            record = try PropertyListSerialization.propertyList(from: pairingFile, options: [], format: nil) as? [String: Any]
+        }
+        catch
+        {
+            throw OnDeviceError.invalidPairingFile()
+        }
+
+        // RP-pairing records (iOS 17+) contain `private_key` (and older lockdown records aren't supported yet).
+        guard let record, !record.isEmpty, SpinPairing.valid(pairingFile) else { throw OnDeviceError.invalidPairingFile() }
+
+        self.pairingFileData = pairingFile
+    }
+
+    func installApp(ipaURL: URL, bundleIdentifier: String, progress: Progress) async throws
+    {
+        progress.totalUnitCount = 100
+
+        let stagingPath = "/PublicStaging/\(UUID().uuidString).ipa"
+
+
+        // First, copy the .ipa into the device's staging folder.
+        try await self.perform(withService: .afc) { afc in
+            let ipaData = try Data(contentsOf: ipaURL, options: .mappedIfSafe)
+
+            var file: OpaquePointer?
+            if let openError = afc_file_open(afc, stagingPath, AfcWrOnly, &file)
+            {
+                throw OnDeviceError.serviceFailed(ffiError: openError)
+            }
+            defer
+            {
+                // Close the file, and since we can't throw, just log any error and free it.
+                if let closeError = afc_file_close(file)
+                {
+                    _ = OnDeviceError.serviceFailed(ffiError: closeError)
+                }
+            }
+
+            try ipaData.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+                let bytes = buffer.bindMemory(to: UInt8.self)
+                if let writeError = afc_file_write(file, bytes.baseAddress, bytes.count)
+                {
+                    throw OnDeviceError.serviceFailed(ffiError: writeError)
+                }
+            }
+        }
+
+        guard !progress.isCancelled else { throw CancellationError() }
+        progress.completedUnitCount += 50
+
+
+        // Then, ask the device to install the app from that staged file.
+        try await self.perform(withService: .installationProxy) { proxy in
+            if let installError = installation_proxy_install(proxy, stagingPath, nil)
+            {
+                throw OnDeviceError.serviceFailed(ffiError: installError)
+            }
+        }
+
+        progress.completedUnitCount += 50
+    }
+
+    func installProvisioningProfile(_ profile: ALTProvisioningProfile) async throws
+    {
+        try await self.perform(withService: .misagent) { misagent in
+            try profile.data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+                let bytes = buffer.bindMemory(to: UInt8.self)
+                if let installError = misagent_install(misagent, bytes.baseAddress, bytes.count)
+                {
+                    throw OnDeviceError.serviceFailed(ffiError: installError)
+                }
+            }
+        }
+    }
+
+    static func isReachable() async -> Bool
+    {
+        guard hasLocalAddress() else { return false }
+        // Give up if the device hasn't responded in a second. Normally connects in a few ms.
+        let tcpOptions = NWProtocolTCP.Options()
+        tcpOptions.connectionTimeout = 1
+
+        let isReachable = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let connection = NWConnection(host: NWEndpoint.Host(tunnelHost), port: NWEndpoint.Port(integerLiteral: tunnelPort), using: NWParameters(tls: nil, tcp: tcpOptions))
+            let queue = DispatchQueue(label: "com.marcel.spinstore.reachability-probe")
+
+            // We can only resume the continuation once, so stop listening for state changes before we do.
+            @Sendable func finish(_ result: Bool)
+            {
+                connection.stateUpdateHandler = nil
+                connection.cancel()
+                continuation.resume(returning: result)
+            }
+
+            connection.stateUpdateHandler = { (state) in
+                switch state
+                {
+                case .ready: finish(true)
+                case .waiting:
+                    // https://developer.apple.com/documentation/network/nwconnection/state-swift.enum/waiting(_:)
+                    // Waiting means "no route to the device right now." Signals VPN is off.
+                    finish(false)
+
+                case .failed:
+                    finish(false)
+
+                default: break // Still connecting (.setup/.preparing), or the .cancelled we trigger in finish().
+                }
+            }
+
+            connection.start(queue: queue)
+        }
+
+        guard isReachable else
+        {
+            return false
+        }
+        return true
+    }
+}
+
+private extension OnDeviceClient
+{
+    enum Service
+    {
+        case afc                // moves files
+        case installationProxy  // installs/removes apps
+        case misagent           // manages provisioning profiles
+    }
+
+    // Runs a device session on the shared background queue, suspending until it finishes. Sessions always run to completion.
+    func perform<T>(withService service: Service, _ body: @escaping (OpaquePointer) throws -> T) async throws -> T
+    {
+        // Make sure the device is reachable (Wi-Fi + VPN on) before we touch the tunnel. (This also means a socket error later can't be blamed on the VPN.)
+        try Task.checkCancellation()
+        guard await Self.isReachable() else { throw SpinDeviceFailure.tunnel }
+
+        try Task.checkCancellation()
+        return try await withCheckedThrowingContinuation { continuation in
+            Self.queue.async {
+                let result = Result { try self._perform(withService: service, body) }
+                continuation.resume(with: result)
+            }
+        }
+    }
+
+    // One complete conversation with the device: opens a new tunnel, connects the requested service, runs the work, and closes everything before returning.
+    func _perform<T>(withService service: Service, _ body: (OpaquePointer) throws -> T) throws -> T
+    {
+        // 1. Convert our pairing file data to the form idevice needs.
+        var pairingFile: OpaquePointer?
+
+        let parseError = self.pairingFileData.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+            let bytes = buffer.bindMemory(to: UInt8.self)
+            return rp_pairing_file_from_bytes(bytes.baseAddress, UInt(bytes.count), &pairingFile)
+        }
+        if let parseError
+        {
+            throw OnDeviceError.invalidPairingFile(ffiError: parseError)
+        }
+        defer { rp_pairing_file_free(pairingFile) } // tunnel_create_rppairing only borrows the file, so we have to free it ourselves.
+
+        // 2. Open the encrypted tunnel to the device through the VPN and perform the RSD handshake.
+        var address = Self.tunnelAddress
+        let addressSize = idevice_socklen_t(MemoryLayout<sockaddr_in>.size)
+
+        var adapter: OpaquePointer?
+        var handshake: OpaquePointer?
+
+        let connectError = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: idevice_sockaddr.self, capacity: 1) { address in
+                tunnel_create_rppairing(address, addressSize, Self.tunnelHost, pairingFile, nil, nil, &adapter, &handshake) // The two nils signal idevice to use its default PIN (000000).
+            }
+        }
+        if let connectError
+        {
+            // The device dropping our connection like this means it revoked its pairing trust (confirmed on device).
+            let socketErrorCode: Int32 = 1
+            let connectionResetSubCode: Int32 = 54
+            if connectError.pointee.code == socketErrorCode, connectError.pointee.sub_code == connectionResetSubCode
+            {
+                throw OnDeviceError.pairingNotTrusted(ffiError: connectError)
+            }
+            throw OnDeviceError.connectionFailed(ffiError: connectError)
+        }
+        defer
+        {
+            rsd_handshake_free(handshake)
+            adapter_free(adapter)
+        }
+
+        // 3. Connect the requested service, run the work, then free everything.
+        var client: OpaquePointer?
+
+        let serviceError: UnsafeMutablePointer<IdeviceFfiError>?
+        switch service
+        {
+        case .afc: serviceError = afc_client_connect_rsd(adapter, handshake, &client)
+        case .installationProxy: serviceError = installation_proxy_connect_rsd(adapter, handshake, &client)
+        case .misagent: serviceError = misagent_connect_rsd(adapter, handshake, &client)
+        }
+        if let serviceError
+        {
+            throw OnDeviceError.serviceFailed(ffiError: serviceError)
+        }
+
+        guard let client else { throw SpinDeviceFailure.service }
+
+        defer
+        {
+            switch service
+            {
+            case .afc: afc_client_free(client)
+            case .installationProxy: installation_proxy_client_free(client)
+            case .misagent: misagent_client_free(client)
+            }
+        }
+
+        return try body(client)
+    }
+}
+
+extension OnDeviceClient {
+    static func selected() throws -> OnDeviceClient? {
+        guard UserDefaults.standard.bool(forKey: "spin.local") else { return nil }
+        guard let data = Keychain.shared.spinPairing else { throw SpinDeviceFailure.record }
+        return try OnDeviceClient(pairingFile: data)
+    }
+
+    // Never probe the same private address on an unrelated LAN.
+    static func hasLocalAddress() -> Bool {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return false }
+        defer { freeifaddrs(list) }
+        var entry = list
+        while let current = entry {
+            entry = current.pointee.ifa_next
+            guard let address = current.pointee.ifa_addr, address.pointee.sa_family == AF_INET,
+                  String(cString: current.pointee.ifa_name).hasPrefix("utun") else { continue }
+            let ip = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+            if ip == inet_addr("10.7.0.0") || ip == tunnelAddress.sin_addr.s_addr { return true }
+        }
+        return false
+    }
+}
+
+enum SpinDeviceFailure: LocalizedError {
+    case record, tunnel, service
+    var errorDescription: String? {
+        switch self {
+        case .record: return spinText("Import a trusted RP pairing file for this device.", "Zaimportuj zaufany plik parowania RP dla tego urządzenia.")
+        case .tunnel: return spinText("Start LocalDevVPN and retry.", "Uruchom LocalDevVPN i spróbuj ponownie.")
+        case .service: return spinText("Device service failed. Check pairing and active app limits.", "Błąd usługi urządzenia. Sprawdź parowanie i limit aktywnych aplikacji.")
+        }
+    }
+}
+
+private enum OnDeviceError {
+    private static func consume(_ pointer: UnsafeMutablePointer<IdeviceFfiError>?, _ failure: SpinDeviceFailure) -> SpinDeviceFailure {
+        if let pointer { idevice_error_free(pointer) }
+        return failure
+    }
+    static func invalidPairingFile(ffiError: UnsafeMutablePointer<IdeviceFfiError>? = nil) -> SpinDeviceFailure { consume(ffiError, .record) }
+    static func pairingNotTrusted(ffiError: UnsafeMutablePointer<IdeviceFfiError>) -> SpinDeviceFailure { consume(ffiError, .record) }
+    static func connectionFailed(ffiError: UnsafeMutablePointer<IdeviceFfiError>) -> SpinDeviceFailure { consume(ffiError, .tunnel) }
+    static func serviceFailed(ffiError: UnsafeMutablePointer<IdeviceFfiError>) -> SpinDeviceFailure { consume(ffiError, .service) }
+}

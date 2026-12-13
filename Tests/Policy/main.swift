@@ -93,3 +93,12 @@ func testTVModels() throws {
 do { try testTVModels() }
 catch { fatalError("SpinConnect test error: \(error)") }
 print("SpinConnect model and codec tests passed")
+
+let syntheticKey = Data(repeating: 1, count: 32)
+for length in [0,31,32,33] {
+    let record: [String: Any] = ["identifier":"test", "public_key": syntheticKey, "private_key": Data(count: length)]
+    let bytes = try PropertyListSerialization.data(fromPropertyList: record, format: .binary, options: 0)
+    precondition(SpinPairing.valid(bytes) == (length == 32))
+}
+precondition(!SpinPairing.valid(Data(count: 65537)))
+precondition(!SpinPairing.valid(Data("invalid".utf8)))

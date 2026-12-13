@@ -119,3 +119,14 @@ enum SpinImport {
         try write(main, at: info)
     }
 }
+
+enum SpinPairing {
+    static func valid(_ data: Data) -> Bool {
+        guard data.count <= 65536,
+              let record = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let identifier = record["identifier"] as? String, !identifier.isEmpty,
+              (record["private_key"] as? Data)?.count == 32,
+              (record["public_key"] as? Data)?.count == 32 else { return false }
+        return true
+    }
+}
