@@ -121,6 +121,8 @@ struct RefreshAllAppsIntent: AppIntent, CustomIntentMigratedAppIntent, Predictab
                     operation?.presentsFinishedNotification = true
                     
                     try await self.requestToContinueInForeground()
+                    // Do not turn a failed child result into success after foreground handoff.
+                    try await taskGroup.waitForAll()
                 }
             }
             
@@ -170,10 +172,9 @@ private extension RefreshAllAppsIntent
                         throw error
                     }
                     
-                    continuation.resume()
-                }
-                catch ~RefreshErrorCode.noInstalledApps
-                {
+                    guard !results.isEmpty, results.count == installedApps.count else {
+                        throw RefreshError(.noInstalledApps)
+                    }
                     continuation.resume()
                 }
                 catch
@@ -190,5 +191,34 @@ private extension RefreshAllAppsIntent
                 await self.operationActor.set(operation)
             }
         }
+    }
+}
+
+// A Boolean result lets a Shortcut run its own cleanup action even when refresh fails.
+@available(iOS 17.0, *)
+struct SpinTunnelRefreshIntent: AppIntent {
+    static var title: LocalizedStringResource = "Wait for LocalDevVPN and refresh with SpinStore"
+    static var description = IntentDescription("Requires local mode and a trusted Anisette server. Returns false on timeout or refresh failure. Does not change VPN settings.")
+
+    func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
+        guard SpinEndpoint.selected != nil else { return .result(value: false) }
+        let refresh = RefreshAllAppsIntent(presentsNotifications: true)
+        do {
+            try await OnDeviceClient.waitForTunnel()
+            try await refresh.refreshAllApps()
+            return .result(value: true)
+        } catch {
+            return .result(value: false)
+        }
+    }
+}
+
+@available(iOS 17.0, *)
+struct SpinTunnelInterfaceIntent: AppIntent {
+    static var title: LocalizedStringResource = "Check SpinTunnel interface"
+    static var description = IntentDescription("Checks for the LocalDevVPN interface address. This does not identify the VPN owner.")
+
+    func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
+        .result(value: OnDeviceClient.hasLocalAddress())
     }
 }

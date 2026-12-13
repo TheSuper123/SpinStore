@@ -71,36 +71,37 @@ final class OnDeviceClient: Sendable
             {
                 throw OnDeviceError.serviceFailed(ffiError: openError)
             }
-            defer
-            {
-                // Close the file, and since we can't throw, just log any error and free it.
-                if let closeError = afc_file_close(file)
-                {
-                    _ = OnDeviceError.serviceFailed(ffiError: closeError)
-                }
-            }
-
-            try ipaData.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+            let writeError = ipaData.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
                 let bytes = buffer.bindMemory(to: UInt8.self)
-                if let writeError = afc_file_write(file, bytes.baseAddress, bytes.count)
-                {
-                    throw OnDeviceError.serviceFailed(ffiError: writeError)
+                return afc_file_write(file, bytes.baseAddress, bytes.count)
+            }
+            let closeError = afc_file_close(file)
+            if writeError != nil || closeError != nil {
+                if let writeError { idevice_error_free(writeError) }
+                if let closeError { idevice_error_free(closeError) }
+                if let error = afc_remove_path(afc, stagingPath) { idevice_error_free(error) }
+                throw SpinDeviceFailure.service
+            }
+        }
+
+        do {
+            guard !progress.isCancelled else { throw CancellationError() }
+            progress.completedUnitCount += 50
+            try await self.perform(withService: .installationProxy) { proxy in
+                guard !progress.isCancelled else { throw CancellationError() }
+                if let installError = installation_proxy_install(proxy, stagingPath, nil) {
+                    throw OnDeviceError.serviceFailed(ffiError: installError)
                 }
             }
+        } catch {
+            // Cancellation must not prevent best-effort deletion of our own staging file.
+            await Task.detached {
+                try? await self.perform(withService: .afc) { afc in
+                    if let error = afc_remove_path(afc, stagingPath) { idevice_error_free(error) }
+                }
+            }.value
+            throw error
         }
-
-        guard !progress.isCancelled else { throw CancellationError() }
-        progress.completedUnitCount += 50
-
-
-        // Then, ask the device to install the app from that staged file.
-        try await self.perform(withService: .installationProxy) { proxy in
-            if let installError = installation_proxy_install(proxy, stagingPath, nil)
-            {
-                throw OnDeviceError.serviceFailed(ffiError: installError)
-            }
-        }
-
         progress.completedUnitCount += 50
     }
 
@@ -115,6 +116,15 @@ final class OnDeviceClient: Sendable
                 }
             }
         }
+    }
+
+    static func waitForTunnel() async throws {
+        for attempt in 0..<6 {
+            try Task.checkCancellation()
+            if await isReachable() { return }
+            if attempt < 5 { try await Task.sleep(nanoseconds: 500_000_000) }
+        }
+        throw SpinDeviceFailure.tunnel
     }
 
     static func isReachable() async -> Bool
@@ -178,7 +188,7 @@ private extension OnDeviceClient
         // Make sure the device is reachable (Wi-Fi + VPN on) before we touch the tunnel. (This also means a socket error later can't be blamed on the VPN.)
         try Task.checkCancellation()
         if television == nil {
-            guard await Self.isReachable() else { throw SpinDeviceFailure.tunnel }
+            try await Self.waitForTunnel()
         }
 
         try Task.checkCancellation()

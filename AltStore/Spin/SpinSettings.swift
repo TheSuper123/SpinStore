@@ -79,10 +79,10 @@ final class SpinSettings: UITableViewController, UIDocumentPickerDelegate {
         switch Row.allCases[section] {
         case .tunnel: return spinText("Experimental. Import your own RP file and start LocalDevVPN manually. Anisette requires AltServer or a trusted v3 server. Turn off to restore Classic transport.",
             "Eksperymentalne. Zaimportuj własny plik RP i włącz ręcznie LocalDevVPN. Anisette wymaga AltServera lub zaufanego serwera v3. Wyłącz opcję, aby wrócić do transportu Classic.")
-        case .days: return spinText("iOS decides when background tasks run. Keep AltServer available.",
-                                     "iOS wybiera moment wykonania zadania. Zapewnij dostęp do AltServer.")
-        case .cellular: return spinText("Applies to IPA downloads, sources, dependencies and release checks. Installation still requires AltServer.",
-                                         "Dotyczy pobierania IPA, źródeł, zależności i sprawdzania wydań. Instalacja nadal wymaga AltServer.")
+        case .days: return spinText("iOS decides when background tasks run. Keep your chosen transport available.",
+                                     "iOS wybiera moment wykonania zadania. Zapewnij dostęp do wybranego połączenia.")
+        case .cellular: return spinText("Applies to IPA downloads, sources, dependencies and release checks. Also controls Anisette v3.",
+                                         "Dotyczy pobierania IPA, źródeł, zależności i sprawdzania wydań. Obejmuje też Anisette v3.")
         case .automatic: return spinText("Checks GitHub on launch, at most once per day after a successful check.",
                                           "Przy uruchomieniu sprawdza GitHub. Po udanym sprawdzeniu czeka dobę.")
         case .importSettings: return spinText("Only the refresh interval and cellular download preference are transferred.",
