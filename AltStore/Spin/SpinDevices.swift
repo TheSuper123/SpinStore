@@ -2,6 +2,7 @@ import UIKit
 import Combine
 import TVPairCore
 import AltSign
+import AltStoreCore
 import UniformTypeIdentifiers
 
 final class SpinDevices: UITableViewController {
@@ -12,6 +13,7 @@ final class SpinDevices: UITableViewController {
     private var tvTarget: SavedDevice?
     private var nearby: [AppleTVDevice] = []
     private var saved: [SavedDevice] = []
+    private var renewing = false
     private var pairing: Task<Void, Never>?
     private var transport: TCPTransport?
     private var prompt: CheckedContinuation<String, Error>?
@@ -24,6 +26,7 @@ final class SpinDevices: UITableViewController {
             self?.services = devices.filter { $0.service == .remotePairing }
             self?.nearby = devices.filter { $0.service == .manualPairing || $0.deviceFamily == .appleTV }
             self?.tableView.reloadData()
+            self?.refreshNearbyTV()
         }
     }
 
@@ -33,6 +36,7 @@ final class SpinDevices: UITableViewController {
         Task {
             do {
                 saved = try await vault.load()
+                refreshNearbyTV()
                 tableView.reloadData()
             } catch { failure() }
         }
@@ -55,8 +59,8 @@ final class SpinDevices: UITableViewController {
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         guard section == 2 else { return nil }
-        return spinText("Open Remote App and Devices on Apple TV. Pairing is experimental. Select a paired TV for a pre-signed IPA.",
-                        "Na Apple TV otwórz ustawienia aplikacji pilota i urządzeń. Parowanie jest eksperymentalne. Wybierz sparowany telewizor, aby wysłać podpisane IPA.")
+        return spinText("Open Remote App and Devices on Apple TV. Pairing is experimental. Choose a paired TV and IPA. Automatic renewal runs while Devices is open.",
+                        "Na Apple TV otwórz ustawienia aplikacji pilota i urządzeń. Parowanie jest eksperymentalne. Wybierz sparowany TV i IPA. Automatyczne odnowienie działa przy otwartej karcie Urządzenia.")
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
@@ -71,7 +75,12 @@ final class SpinDevices: UITableViewController {
         case 1:
             let device = saved[path.row]
             cell.textLabel?.text = device.name
-            cell.detailTextLabel?.text = device.productType
+            cell.detailTextLabel?.numberOfLines = 0
+            let dates = tvEntries(device.id).map { item in
+                item.identifier + " · " + DateFormatter.localizedString(from: item.expires, dateStyle: .medium, timeStyle: .short)
+                    + (item.retry == nil ? "" : spinText(" · retry pending", " · ponowienie"))
+            }
+            cell.detailTextLabel?.text = ([device.productType ?? "tvOS"] + dates).joined(separator: "\n")
             cell.accessoryType = .disclosureIndicator
             cell.selectionStyle = .default
         default:
@@ -89,7 +98,7 @@ final class SpinDevices: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, canEditRowAt path: IndexPath) -> Bool {
-        path.section == 1 && pairing == nil
+        path.section == 1 && pairing == nil && !renewing
     }
 
     override func tableView(_ tableView: UITableView, commit style: UITableViewCell.EditingStyle, forRowAt path: IndexPath) {
@@ -98,6 +107,7 @@ final class SpinDevices: UITableViewController {
         Task {
             do {
                 saved = try await vault.delete(id: id)
+                UserDefaults.standard.removeObject(forKey: tvKey(id))
                 tableView.reloadData()
             } catch { failure() }
         }
@@ -105,6 +115,7 @@ final class SpinDevices: UITableViewController {
 
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: true)
+        guard !renewing else { return }
         if path.section == 1, pairing == nil {
             tvTarget = saved[path.row]
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
@@ -188,7 +199,7 @@ extension SpinDevices: UIDocumentPickerDelegate {
         }
         Task {
             do {
-                let info = try await Task.detached(priority: .userInitiated) { () throws -> (String, Date) in
+                let info = try await Task.detached(priority: .userInitiated) { () throws -> (String, Date?) in
                     let fm = FileManager.default
                     let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
                     try fm.createDirectory(at: temp, withIntermediateDirectories: false)
@@ -197,19 +208,25 @@ extension SpinDevices: UIDocumentPickerDelegate {
                     _ = try SpinImport.checked(bundle, inside: temp)
                     let id = try TVOSExecutable.inspect(bundle: bundle)
                     let file = try SpinImport.checked(bundle.appendingPathComponent("embedded.mobileprovision"), inside: bundle)
+                    guard fm.fileExists(atPath: file.path) else { return (id, nil) }
                     guard let profile = ALTProvisioningProfile(data: try Data(contentsOf: file)),
-                          profile.bundleIdentifier == id, profile.expirationDate > Date() else { throw SpinDeviceFailure.service }
+                          profile.bundleIdentifier == id else { throw SpinDeviceFailure.service }
                     return (id, profile.expirationDate)
                 }.value
-                let expires = DateFormatter.localizedString(from: info.1, dateStyle: .medium, timeStyle: .short)
+                let expires = info.1.map { DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .short) } ?? "—"
                 let alert = UIAlertController(title: target.name, message: "\(info.0)\n\(expires)\n" + spinText(
-                    "Experimental. The IPA must already be signed for this TV. Installation may replace the existing app.",
-                    "Eksperymentalne. IPA musi być podpisane dla tego TV. Instalacja może zastąpić istniejącą aplikację."), preferredStyle: .alert)
+                    "Experimental. Signing requires an existing App ID and registered TV. Installation may replace the existing app.",
+                    "Eksperymentalne. Podpisanie wymaga istniejącego App ID i zarejestrowanego TV. Instalacja może zastąpić istniejącą aplikację."), preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: spinText("Cancel", "Anuluj"), style: .cancel) { _ in
                     try? FileManager.default.removeItem(at: url)
                 })
-                alert.addAction(UIAlertAction(title: spinText("Install", "Zainstaluj"), style: .default) { _ in
-                    self.installTV(target, url: url, identifier: info.0)
+                if let expiry = info.1, expiry > Date() {
+                    alert.addAction(UIAlertAction(title: spinText("Install as signed", "Zainstaluj z obecnym podpisem"), style: .default) { _ in
+                        self.installTV(target, url: url, identifier: info.0, sign: false)
+                    })
+                }
+                alert.addAction(UIAlertAction(title: spinText("Sign, install and auto-refresh", "Podpisz, zainstaluj i odnawiaj"), style: .default) { _ in
+                    self.installTV(target, url: url, identifier: info.0, sign: true)
                 })
                 present(alert, animated: true)
             } catch {
@@ -219,7 +236,7 @@ extension SpinDevices: UIDocumentPickerDelegate {
         }
     }
 
-    private func installTV(_ target: SavedDevice, url: URL, identifier: String) {
+    private func installTV(_ target: SavedDevice, url: URL, identifier: String, sign: Bool) {
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancelPairing))
         pairing = Task {
             defer {
@@ -230,25 +247,183 @@ extension SpinDevices: UIDocumentPickerDelegate {
                 navigationItem.rightBarButtonItem = nil
             }
             do {
-                let record = try await vault.record(id: target.id)
-                guard let service = services.first(where: {
-                    AdvertisementIdentity.matches(record: record, identifier: $0.advertisedIdentifier, authTag: $0.authenticationTag)
-                }), let host = service.addresses.first(where: SpinPolicy.privateIPv4) else { throw TVPairError.authentication }
-                let endpoint = try ConnectionEndpoint(host: host, port: String(service.port))
-                let connection = TCPTransport(endpoint: endpoint)
-                transport = connection
-                let verifier = RemotePairingClient(transport: connection)
-                _ = try await verifier.authenticate(endpoint: endpoint, service: .remotePairing, existingRecord: record,
-                    requestPIN: { throw TVPairError.authentication }, report: { _,_,_,_ in })
-                connection.cancel()
+                let (record, client) = try await self.connectTV(target.id)
+                let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                defer { try? FileManager.default.removeItem(at: temp) }
+                var renewal: TVRenewal?
+                let package: URL
+                if sign {
+                    let result = try await self.signTV(url, identifier: identifier, device: record.deviceIdentifier, directory: temp)
+                    package = result.0
+                    renewal = result.1
+                } else {
+                    package = url
+                }
                 try Task.checkCancellation()
-                let client = try OnDeviceClient(pairingFile: record.exportPlist(), television: (host, endpoint.port))
-                try await client.installApp(ipaURL: url, bundleIdentifier: identifier, progress: Progress(totalUnitCount: 100))
+                try await client.installApp(ipaURL: package, bundleIdentifier: identifier, progress: Progress(totalUnitCount: 100))
                 try Task.checkCancellation()
+                var entries = tvEntries(target.id).filter { $0.identifier != identifier }
+                if let renewal { entries.append(renewal) }
+                try saveTV(entries, id: target.id)
                 let alert = UIAlertController(title: target.name, message: spinText("Installation service reported success. Verify on TV.", "Usługa zgłosiła sukces. Sprawdź aplikację na TV."), preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: "OK", style: .default))
                 present(alert, animated: true)
             } catch { if !Task.isCancelled { failure() } }
+        }
+    }
+}
+
+private extension SpinDevices {
+    // Keep TV profiles separate from the phone's InstalledApp and IPA cache.
+    func signTV(_ url: URL, identifier: String, device: String, directory: URL) async throws -> (URL, TVRenewal) {
+        guard device != "Unavailable", !device.isEmpty else { throw SpinDeviceFailure.record }
+        let bundle = try await Task.detached(priority: .userInitiated) { () throws -> URL in
+            let fm = FileManager.default
+            try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+            let bundle = try fm.unzipAppBundle(at: url, toDirectory: directory)
+            _ = try SpinImport.checked(bundle, inside: directory)
+            guard try TVOSExecutable.inspect(bundle: bundle) == identifier,
+                  let app = ALTApplication(fileURL: bundle), app.appExtensions.isEmpty else { throw SpinDeviceFailure.service }
+            return bundle
+        }.value
+        try Task.checkCancellation()
+        let oldFile = try SpinImport.checked(bundle.appendingPathComponent("embedded.mobileprovision"), inside: bundle)
+        let oldTeam: String?
+        if FileManager.default.fileExists(atPath: oldFile.path) {
+            guard let old = ALTProvisioningProfile(data: try Data(contentsOf: oldFile)) else { throw SpinDeviceFailure.service }
+            oldTeam = old.teamIdentifier
+        } else { oldTeam = nil }
+        let (team, certificate, profile) = try await self.tvProfile(identifier, device: device, previousTeam: oldTeam, interactive: true)
+        return try await withCheckedThrowingContinuation { continuation in
+            let signer = ALTSigner(team: team, certificate: certificate)
+            _ = signer.signApp(at: bundle, provisioningProfiles: [profile]) { success, error in
+                do {
+                    if let error { throw error }
+                    guard success else { throw SpinDeviceFailure.service }
+                    let file = try FileManager.default.zipAppBundle(at: bundle)
+                    let renewal = TVRenewal(identifier: identifier, team: team.identifier, serial: certificate.serialNumber,
+                                            refreshed: profile.creationDate, expires: profile.expirationDate, retry: nil)
+                    continuation.resume(returning: (file, renewal))
+                } catch { continuation.resume(throwing: error) }
+            }
+        }
+    }
+}
+
+private extension SpinDevices {
+    struct TVRenewal: Codable {
+        let identifier: String
+        let team: String
+        let serial: String
+        let refreshed: Date
+        let expires: Date
+        var retry: Date?
+    }
+
+    func tvKey(_ id: UUID) -> String { "spin.tv.profiles." + id.uuidString }
+
+    func tvEntries(_ id: UUID) -> [TVRenewal] {
+        guard let data = UserDefaults.standard.data(forKey: tvKey(id)) else { return [] }
+        return (try? PropertyListDecoder().decode([TVRenewal].self, from: data)) ?? []
+    }
+
+    func saveTV(_ items: [TVRenewal], id: UUID) throws {
+        UserDefaults.standard.set(try PropertyListEncoder().encode(items), forKey: tvKey(id))
+        tableView.reloadData()
+    }
+
+    func connectTV(_ id: UUID) async throws -> (PairingRecord, OnDeviceClient) {
+        let record = try await vault.record(id: id)
+        guard let service = services.first(where: {
+            AdvertisementIdentity.matches(record: record, identifier: $0.advertisedIdentifier, authTag: $0.authenticationTag)
+        }), let host = service.addresses.first(where: SpinPolicy.privateIPv4) else { throw TVPairError.authentication }
+        let endpoint = try ConnectionEndpoint(host: host, port: String(service.port))
+        let connection = TCPTransport(endpoint: endpoint)
+        transport = connection
+        let verifier = RemotePairingClient(transport: connection)
+        _ = try await verifier.authenticate(endpoint: endpoint, service: .remotePairing, existingRecord: record,
+            requestPIN: { throw TVPairError.authentication }, report: { _,_,_,_ in })
+        connection.cancel()
+        try Task.checkCancellation()
+        let client = try OnDeviceClient(pairingFile: record.exportPlist(), television: (host, endpoint.port))
+        return (record, client)
+    }
+
+    func tvProfile(_ identifier: String, device: String, previousTeam: String?, interactive: Bool) async throws -> (ALTTeam, ALTCertificate, ALTProvisioningProfile) {
+        let credentials: (ALTTeam, ALTCertificate, ALTAppleAPISession) = try await withCheckedThrowingContinuation { continuation in
+            AppManager.shared.authenticate(presentingViewController: interactive ? self : nil) { result in continuation.resume(with: result) }
+        }
+        let (team, certificate, session) = credentials
+        guard previousTeam == nil || previousTeam == team.identifier else { throw SpinDeviceFailure.service }
+        try Task.checkCancellation()
+        let appID: ALTAppID = try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.fetchAppIDs(for: team, session: session) { apps, error in
+                if let error { return continuation.resume(throwing: error) }
+                guard let match = apps?.first(where: { $0.bundleIdentifier == identifier }) else {
+                    return continuation.resume(throwing: SpinDeviceFailure.service)
+                }
+                continuation.resume(returning: match)
+            }
+        }
+        let profile: ALTProvisioningProfile = try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.fetchProvisioningProfile(for: appID, deviceType: .appletv, team: team, session: session) { profile, error in
+                if let error { return continuation.resume(throwing: error) }
+                guard let profile else { return continuation.resume(throwing: SpinDeviceFailure.service) }
+                continuation.resume(returning: profile)
+            }
+        }
+        guard profile.expirationDate > Date(),
+              SpinTVPolicy.matchesProfile(bundle: identifier, team: team.identifier, device: device, serial: certificate.serialNumber,
+                  profileBundle: profile.bundleIdentifier, profileTeam: profile.teamIdentifier,
+                  devices: profile.deviceIDs, certificates: profile.certificates.map { $0.serialNumber }) else {
+            throw SpinDeviceFailure.service
+        }
+        try Task.checkCancellation()
+        return (team, certificate, profile)
+    }
+
+    // Only while Devices is visible. No background LAN scanning or silent registration.
+    func refreshNearbyTV() {
+        guard viewIfLoaded?.window != nil, presentedViewController == nil, !services.isEmpty,
+              !renewing, pairing == nil, UserDefaults.standard.isBackgroundRefreshEnabled else { return }
+        renewing = true
+        pairing = Task {
+            defer {
+                transport?.cancel()
+                transport = nil
+                pairing = nil
+                renewing = false
+            }
+            let policy = SpinPolicy(days: SpinPreferences.current.days)
+            for target in saved {
+                var entries = tvEntries(target.id)
+                for index in entries.indices {
+                    let item = entries[index]
+                    guard !Task.isCancelled, (item.retry ?? .distantPast) <= Date(),
+                          policy.due(refreshed: item.refreshed, expires: item.expires, now: Date()) else { continue }
+                    guard let record = try? await vault.record(id: target.id), services.contains(where: {
+                        AdvertisementIdentity.matches(record: record, identifier: $0.advertisedIdentifier, authTag: $0.authenticationTag)
+                    }) else { continue }
+                    do {
+                        let (_, client) = try await connectTV(target.id)
+                        let (_, certificate, profile) = try await tvProfile(item.identifier, device: record.deviceIdentifier,
+                                                                          previousTeam: item.team, interactive: false)
+                        guard SpinTVPolicy.canRenew(serial: certificate.serialNumber, previousSerial: item.serial,
+                                                   expiration: profile.expirationDate, previousExpiration: item.expires, now: Date()) else {
+                            throw SpinDeviceFailure.service
+                        }
+                        try Task.checkCancellation()
+                        try await client.installProvisioningProfile(profile)
+                        entries[index] = TVRenewal(identifier: item.identifier, team: item.team, serial: item.serial,
+                                                   refreshed: profile.creationDate, expires: profile.expirationDate, retry: nil)
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        entries[index].retry = Date().addingTimeInterval(3600)
+                    }
+                    do { try saveTV(entries, id: target.id) }
+                    catch { failure(); return }
+                }
+            }
         }
     }
 }

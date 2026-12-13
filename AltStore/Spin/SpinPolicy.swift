@@ -169,3 +169,15 @@ extension SpinPolicy {
             (bytes[0] == 192 && bytes[1] == 168)
     }
 }
+
+enum SpinTVPolicy {
+    static func canRenew(serial: String, previousSerial: String, expiration: Date, previousExpiration: Date, now: Date) -> Bool {
+        !serial.isEmpty && serial == previousSerial && expiration > max(previousExpiration, now)
+    }
+
+    static func matchesProfile(bundle: String, team: String, device: String, serial: String,
+                               profileBundle: String, profileTeam: String, devices: [String], certificates: [String]) -> Bool {
+        !device.isEmpty && device != "Unavailable" && !serial.isEmpty && !team.isEmpty &&
+            bundle == profileBundle && team == profileTeam && devices.contains(device) && certificates.contains(serial)
+    }
+}

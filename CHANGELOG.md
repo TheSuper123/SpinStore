@@ -13,6 +13,6 @@ Development builds are unsigned. No stable release has been verified.
 - Added optional RP transport through IDevice 0.1.67 for iOS installs and profile renewal, with Classic as the default.
 - Added user-selected Anisette v3, per-origin provisioning cache and HTTPS redirect rejection.
 - Added Shortcuts actions for interface detection and refresh after tunnel readiness. VPN control remains external.
-- Added signed tvOS IPA import with peer verification and Mach-O checks. No tvOS signing yet.
+- Added signed tvOS IPA import with peer verification and Mach-O checks. Experimental signing and foreground renewal require a registered TV, existing App ID and no extensions.
 - Added authenticated encrypted P12 export, partial refresh warnings and release notes.
 - No physical device testing or stable release.

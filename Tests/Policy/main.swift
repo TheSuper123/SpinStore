@@ -133,3 +133,18 @@ for host in ["10.0.0.1", "172.16.0.2", "192.168.0.1"] { precondition(SpinPolicy.
 for host in ["172.32.0.1", "127.0.0.1", "10.1", "10.1.1.01", "8.8.8.8", "192.168.0.1.example"] {
     precondition(!SpinPolicy.privateIPv4(host))
 }
+
+do {
+    let later = now.addingTimeInterval(day)
+    precondition(SpinTVPolicy.canRenew(serial: "A", previousSerial: "A", expiration: later, previousExpiration: now, now: now))
+    precondition(!SpinTVPolicy.canRenew(serial: "B", previousSerial: "A", expiration: later, previousExpiration: now, now: now))
+    precondition(!SpinTVPolicy.canRenew(serial: "A", previousSerial: "A", expiration: later, previousExpiration: later, now: now))
+    let bundle = "com.marcel.mutube"
+    for mismatch in 0...4 {
+        let matches = SpinTVPolicy.matchesProfile(bundle: bundle, team: "T", device: "TV1", serial: "A",
+            profileBundle: mismatch == 1 ? "com.example.other" : bundle, profileTeam: mismatch == 2 ? "U" : "T",
+            devices: mismatch == 3 ? ["TV2"] : ["TV1","TV2"], certificates: mismatch == 4 ? ["B"] : ["A"])
+        precondition(matches == (mismatch == 0))
+    }
+}
+print("SpinConnect profile policy checks passed")

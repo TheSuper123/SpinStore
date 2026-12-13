@@ -21,7 +21,7 @@ Tested oznacza wyłącznie zakres sprawdzony w podanym środowisku. Implemented 
 | Wykrywanie LAN, PIN, wiele urządzeń, usuwanie i Keychain | Experimental | Bez testu na Apple TV |
 | Walidacja pliku MuTube | Tested | Linux, syntetyczny Mach-O arm64, błędna platforma i obcięte dane |
 | Instalacja podpisanego IPA tvOS | Experimental | Weryfikacja sparowania, prywatny IPv4, IDevice. Bez testu urządzenia |
-| Generowanie profili, podpisywanie i automatyczne odnowienie tvOS | Not implemented | Dotychczasowy AltSign wykorzystuje kontekst lokalnego urządzenia iOS |
+| Profil tvOS, podpisanie i odnowienie | Experimental | Istniejący App ID, zarejestrowany TV, bez rozszerzeń. Odnowienie przy wykryciu w Devices. Brak testu usług Apple i sprzętu |
 | Transport OnDeviceClient i Anisette v3 | Experimental | iOS 17+, import RP, serwer wybrany przez użytkownika. Bez testu logowania, instalacji, odnowienia |
 | Parowanie RP iOS w samej aplikacji | Not implemented | Potrzebny plik z zaufanego narzędzia. Classic używa nowszego protokołu AltServer |
 | Test gotowości SpinTunnel w Skrótach | Experimental | Interfejs i połączenie TCP, bez potwierdzenia na urządzeniu |
