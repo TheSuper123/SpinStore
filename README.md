@@ -1,74 +1,88 @@
-# AltStore
+# SpinStore
 
-> AltStore is an alternative app store for non-jailbroken iOS devices. 
+Aplikacje iOS uruchamiane **w środku SpinStore**, bez instalowania każdej osobno. Odświeżanie podpisu odbywa się na samym iPhonie przez wbudowany SideStore i tunel lokalny.
 
-[![Swift Version](https://img.shields.io/badge/swift-5.0-orange.svg)](https://swift.org/)
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](http://makeapullrequest.com)
+SpinStore to zmodyfikowany [LiveContainer](https://github.com/LiveContainer/LiveContainer) w wariancie z wbudowanym [SideStore](https://github.com/SideStore/SideStore).
 
-AltStore is an iOS application that allows you to sideload other apps (.ipa files) onto your iOS device with just your Apple ID. AltStore resigns apps with your personal development certificate and sends them to a desktop app, AltServer, which installs the resigned apps back to your device using iTunes WiFi sync. To prevent apps from expiring, AltStore will also periodically refresh your apps in the background when on the same WiFi as AltServer.
+**IPA do pobrania:** https://github.com/TheSuper123/SpinStore/releases/latest/download/SpinStore.ipa
 
-For the initial release, I focused on building a solid foundation for distributing my own apps — primarily Delta, [my all-in-one emulator for iOS](https://github.com/rileytestut/Delta). Now that Delta has been released, however, I'm beginning work on adding support for *anyone* to list and distribute their apps through AltStore (contributions welcome! 🙂).
+> Nie testowano jeszcze na fizycznym urządzeniu. Przed instalacją zrób kopię danych (krok 0).
 
-## Features
-- Installs apps over WiFi using AltServer
-- Resigns and installs any app with your Apple ID
-- Refreshes apps periodically in the background to prevent them from expiring (when on same WiFi as AltServer)
-- Handles app updates directly through AltStore 
+## Co jest inne niż w LiveContainerze
 
-## Minimum Project Requirements
-- Xcode 15
-- Swift 5.9
-- iOS 14.0 (AltStore)
-- macOS 11.0 (AltServer)
+- Nazwa i ikona SpinStore.
+- **Ustawienia → zarządzanie danymi → Importuj z LiveContainera.**
+- Wbudowany SideStore bierze aktualizacje z wydań tego repozytorium, więc oficjalny LiveContainer nie nadpisze SpinStore przez to źródło.
+- Identyfikator aplikacji celowo pozostał `com.kdt.livecontainer`. Dzięki temu SpinStore instaluje się **na** istniejącego LiveContainera i zachowuje dane, a SideInstaller rozpoznaje go i sam przekazuje plik parowania.
 
-## Project Overview
+## Instalacja
 
-### AltStore
-AltStore is a just regular, sandboxed iOS application. The AltStore app target contains the vast majority of AltStore's functionality, including all the logic for downloading and updating apps through AltStore. AltStore makes heavy use of standard iOS frameworks and technologies most iOS developers are familiar with, such as:
-* Core Data
-* Storyboards/Nibs
-* Auto Layout
-* Background App Refresh
-* Network.framework (new in iOS 12)
+iPhone nie zainstaluje IPA prosto z Safari. Wybierz drogę, która pasuje do Twojej sytuacji. Żadna z dwóch pierwszych nie wymaga komputera, iLoadera ani AltServera.
 
-### AltServer
-AltServer is also just a regular, sandboxed macOS application. AltServer is significantly less complex than AltStore though, and for that reason consists of only a handful of files.
+### 0. Kopia zapasowa (jeśli masz LiveContainera)
 
-### AltKit
-AltKit is a shared framework that includes common code between AltStore and AltServer.
+1. W LiveContainerze: Ustawienia → zarządzanie danymi → przenieś folder z App Group do prywatnego (jeśli używasz aplikacji współdzielonych).
+2. Zamknij go. W aplikacji **Pliki** → Na moim iPhonie → przytrzymaj folder **LiveContainer** → Kompresuj.
 
-### AltSign
-AltSign is my internal framework used by both AltStore and AltServer to communicate with Apple's servers and resign apps. For more info, check the [AltSign repo](https://github.com/rileytestut/altsign).
+### A. Masz już LiveContainer + SideStore
 
-### Roxas
-Roxas is my internal framework used across all my iOS projects, developed to simplify a variety of common tasks used in iOS development. For more info, check the [Roxas repo](https://github.com/rileytestut/roxas).
+1. Pobierz `SpinStore.ipa` z linku wyżej (Safari zapisze go w Plikach).
+2. Włącz tunel (LocalDevVPN, jeśli go masz, albo Loopback w WireGuard).
+3. W wbudowanym SideStore → My Apps → **+** → wybierz `SpinStore.ipa`. Użyj tego samego Apple ID co wcześniej.
 
-## Compilation Instructions
-AltStore and AltServer are both fairly straightforward to compile and run if you're already an iOS or macOS developer. To compile AltStore and/or AltServer:
+SpinStore zastąpi LiveContainera, a dane zostaną na miejscu.
 
-1. Clone the repository 
-	``` 
-	git clone https://github.com/rileytestut/AltStore.git
-	```
-2. Update submodules: 
-	```
-	cd AltStore 
-	git submodule update --init --recursive
-	```
-3. Open `AltStore.xcworkspace` and select the AltStore project in the project navigator. On the `Signing & Capabilities` tab, change the team from `Yvette Testut` to your own account.
-4. **(AltStore only)** Change the value for `ALTDeviceID` in the Info.plist to your device's UDID. Normally, AltServer embeds the device's UDID in AltStore's Info.plist during installation. When running through Xcode you'll need to set the value yourself or else AltStore won't resign (or even install) apps for the proper device.
-5. **(AltStore only)** Change the value for `ALTServerID` in the Info.plist to your AltServer's serverID. This is embedded by AltServer during installation to help AltStore distinguish between multiple AltServers on the same network, and you can find this by using a Bonjour browsing application and noting the serverID advertised by AltServer. This isn't strictly necessary, because if AltStore can't find the AltServer with the embedded serverID it still falls back to trying another AltServer. However, this will help in cases where there are multiple AltServers running (plus the error messages are more helpful).
-6. Build + run app! 🎉
+### B. Czysty iPhone z iOS 27 lub nowszym
 
-## Licensing
+Korzysta z zewnętrznego, niezależnego narzędzia [SideInstaller](https://github.com/FrizzleM/SideInstaller). Loguje ono Twoje Apple ID na telefonie, więc pobieraj je tylko z tego repozytorium lub sideinstaller.net. Jeśli kroki się różnią, [jego instrukcja](https://github.com/FrizzleM/SideInstaller#how-to-use-it) jest ważniejsza niż ta.
 
-Due to the licensing of some dependencies used by AltStore, I have no choice but to distribute AltStore under the **AGPLv3 license**. That being said, my goal for AltStore is for it to be an open source project *anyone* can use without restrictions, so I explicitly give permission for anyone to use, modify, and distribute all *my* original code for this project in any form, with or without attribution, without fear of legal consequences (dependencies remain under their original licenses, however).
+1. Z App Store zainstaluj **a-Shell mini** i **WireGuard**.
+2. Pobierz [Loopback.conf](https://sideinstaller.net/loopback) i w WireGuard wybierz **+** → Utwórz z pliku. Włącz tunel.
+3. Ustawienia → Prywatność i ochrona → **Tryb dewelopera** → włącz i uruchom ponownie. Jeśli opcji jeszcze nie ma, pojawi się w kroku 4.
+4. W a-Shell mini wklej:
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh
+   ```
+   Wybierz SideInstaller → **Install** → **Start pairing**. W Ustawieniach, na dole ekranu Trybu dewelopera, stuknij **Pair with siboot** i wpisz kod. Zaloguj się Apple ID. Potem zaufaj profilowi w Ustawienia → Ogólne → VPN i zarządzanie urządzeniem.
+5. Wklej w Safari ten adres i potwierdź instalację w SideInstaller (wymagana wersja 2.7.1 lub nowsza):
+   ```
+   sideinstaller://install?url=https%3A%2F%2Fgithub.com%2FTheSuper123%2FSpinStore%2Freleases%2Flatest%2Fdownload%2FSpinStore.ipa
+   ```
 
-## Contact Me
+### C. iOS starszy niż 27, bez działającego SideStore
 
-* Email: riley@altstore.io
-* Mastodon (Preferred): [@rileytestut@mastodon.social](https://mastodon.social/@rileytestut)
-* Twitter (Less active nowadays): [@rileytestut](https://twitter.com/rileytestut)
+Tu **potrzebny jest jednorazowo komputer**, żeby utworzyć plik parowania. Tego ograniczenia SpinStore nie obejdzie. Zobacz [zgodność SideInstallera](https://github.com/FrizzleM/SideInstaller#compatibility).
 
-Questions about AltStore in general? Make sure to read the FAQ at https://altstore.io/faq/
+## Po instalacji
+
+1. Otwórz SpinStore → wbudowany SideStore → zaloguj się tym samym Apple ID i odśwież (**Refresh**) przy włączonym tunelu.
+2. W Ustawieniach SpinStore wybierz **Import Certificate From SideStore**. Bez tego aplikacje nie uruchomią się w trybie bez JIT.
+3. Na karcie aplikacji stuknij **+**, wybierz IPA i uruchom.
+
+Podpis z darmowego Apple ID wygasa po 7 dniach. Odświeżaj przed upływem tego czasu, na Wi-Fi i z włączonym tunelem.
+
+### Tunel: LocalDevVPN lub Loopback
+
+Według dokumentacji SideInstallera LocalDevVPN zniknął z App Store w grudniu 2026. Jeśli masz go zainstalowanego, działa dalej. Jeśli nie, użyj WireGuard z Loopback.conf i włącz w ustawieniach SideStore opcję **EMProxy (WireGuard) Server**.
+
+## Przenoszenie danych
+
+Po instalacji drogą A nic nie trzeba robić. Import przydaje się, gdy przywracasz dane z kopii lub masz drugą, osobną instalację LiveContainera (np. z innego Apple ID):
+
+Ustawienia → zarządzanie danymi → **Importuj z LiveContainera** → wskaż folder, który zawiera `Applications` → zamknij i otwórz SpinStore.
+
+Import niczego nie nadpisuje. Zapisane logowania (pęk kluczy) nie są kopiowane.
+
+## Częste problemy
+
+- **Błąd logowania -29004:** Apple odrzuca część nowych tożsamości logowania. Użyj SideInstaller 2.7.1 lub nowszego i spróbuj ponownie.
+- **Aplikacja się nie uruchamia:** ponownie zaimportuj certyfikat z SideStore. Nie wszystkie aplikacje działają w kontenerze.
+- **Nie łączy się:** sprawdź, czy tunel jest włączony i czy jesteś na Wi-Fi.
+
+## Budowanie
+
+Każdy push uruchamia [workflow](.github/workflows/release.yml), który buduje IPA na macOS i publikuje wydanie. Jeśli GitHub ma wyłączone Actions, włącz je w zakładce **Actions**.
+
+## Pochodzenie i licencja
+
+Kod na licencji [AGPLv3](LICENSE). Bazuje na LiveContainer, commit `8db91242de6e8aba139bbb97dcd897dc7ea6294b` (autorzy: khanhduytran0, hugeBlack i współtwórcy). Zmiany SpinStore pochodzą z grudnia 2026. Wcześniejsza wersja SpinStore oparta na AltStore jest na gałęzi `development/spinstore`.

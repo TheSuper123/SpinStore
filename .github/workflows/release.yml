@@ -1,0 +1,49 @@
+name: SpinStore release
+
+on:
+  push:
+    branches: ["claude/compassionate-fermat-s89doy", "marketplace"]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: spinstore-release
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive -project LiveContainer.xcodeproj -scheme LiveContainer \
+            -archivePath archive -sdk iphoneos -arch arm64 -configuration Release | tee build.log | xcpretty \
+            || { grep -E "error:" build.log | head -20 | sed 's/^/::error::/'; exit 1; }
+      - name: Package IPA with built-in SideStore
+        run: |
+          archive_path=archive scheme=LiveContainer bash .github/build_github.sh
+          unzip -l "LiveContainer+SideStore.ipa" > contents.txt
+          grep -q "Frameworks/SideStoreApp.framework/SideStore$" contents.txt
+          grep -q "Frameworks/SideStoreSupport.framework/" contents.txt
+          mv "LiveContainer+SideStore.ipa" SpinStore.ipa
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="spinstore-${GITHUB_RUN_NUMBER}"
+          python3 .github/make_source.py SpinStore.ipa "$tag" apps.json
+          shasum -a 256 SpinStore.ipa > SpinStore.ipa.sha256
+          gh release create "$tag" SpinStore.ipa SpinStore.ipa.sha256 apps.json \
+            --target "$GITHUB_SHA" --title "SpinStore build $GITHUB_RUN_NUMBER" --latest \
+            --notes "Instrukcja instalacji: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md"
