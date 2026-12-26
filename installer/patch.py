@@ -38,3 +38,8 @@ change("modules.py", '"https://raw.githubusercontent.com/barismd/BariStore-Modul
        '"https://modules.disabled.invalid/catalog.json"')
 change("modules.py", '"https://raw.githubusercontent.com/barismd/BariStore/lists/supporters.json"',
        '"https://modules.disabled.invalid/supporters.json"')
+
+# Pairing: hold silent audio from the start. On an iPhone 17 Pro Max (a-Shell mini 2.5.1) iOS suspended
+# a-Shell within seconds of leaving it, before the fallback that waits for a first suspension.
+change("pairing/flow.py", "    try:\n        started = time.monotonic()\n",
+       "    try:\n        if not held:\n            held.append(awake.hold())\n        started = time.monotonic()\n")

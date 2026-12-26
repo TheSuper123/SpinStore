@@ -101,6 +101,8 @@ def run(on_event, cancelled=None, keep=None):
     if not ann.start():
         raise Failed(_why(ann.error))
     try:
+        if not held:
+            held.append(awake.hold())
         started = time.monotonic()
         while not done.wait(1):
             if cancelled is not None and cancelled.is_set():
