@@ -11,7 +11,7 @@ SpinStore to zmodyfikowany [LiveContainer](https://github.com/LiveContainer/Live
 ## Co jest inne niż w LiveContainerze
 
 - Nazwa i ikona SpinStore.
-- **Ustawienia → zarządzanie danymi → Importuj z LiveContainera.**
+- **Ustawienia → Zarządzanie Danymi → Importuj z LiveContainera.**
 - Wbudowany SideStore bierze aktualizacje z wydań tego repozytorium, więc oficjalny LiveContainer nie nadpisze SpinStore przez to źródło.
 - Identyfikator aplikacji celowo pozostał `com.kdt.livecontainer`. Dzięki temu SpinStore instaluje się **na** istniejącego LiveContainera i zachowuje dane, a SideInstaller rozpoznaje go i sam przekazuje plik parowania.
 
@@ -21,7 +21,7 @@ iPhone nie zainstaluje IPA prosto z Safari. Wybierz drogę, która pasuje do Two
 
 ### 0. Kopia zapasowa (jeśli masz LiveContainera)
 
-1. W LiveContainerze: Ustawienia → zarządzanie danymi → przenieś folder z App Group do prywatnego (jeśli używasz aplikacji współdzielonych).
+1. W LiveContainerze: Ustawienia → Zarządzanie Danymi → **Przenieś Pliki z Dzielonej Grupy aplikacji do Prywatnego Katalogu Dokumentów** (jeśli używasz aplikacji współdzielonych).
 2. Zamknij go. W aplikacji **Pliki** → Na moim iPhonie → przytrzymaj folder **LiveContainer** → Kompresuj.
 
 ### A. Masz już LiveContainer + SideStore
@@ -56,7 +56,7 @@ Tu **potrzebny jest jednorazowo komputer**, żeby utworzyć plik parowania. Tego
 ## Po instalacji
 
 1. Otwórz SpinStore → wbudowany SideStore → zaloguj się tym samym Apple ID i odśwież (**Refresh**) przy włączonym tunelu.
-2. W Ustawieniach SpinStore wybierz **Import Certificate From SideStore**. Bez tego aplikacje nie uruchomią się w trybie bez JIT.
+2. W Ustawieniach SpinStore wybierz **Zaimportuj Certyfikat z SideStore**. Bez tego aplikacje nie uruchomią się w trybie bez JIT.
 3. Na karcie aplikacji stuknij **+**, wybierz IPA i uruchom.
 
 Podpis z darmowego Apple ID wygasa po 7 dniach. Odświeżaj przed upływem tego czasu, na Wi-Fi i z włączonym tunelem.
@@ -69,7 +69,7 @@ Według dokumentacji SideInstallera LocalDevVPN zniknął z App Store w grudniu 
 
 Po instalacji drogą A nic nie trzeba robić. Import przydaje się, gdy przywracasz dane z kopii lub masz drugą, osobną instalację LiveContainera (np. z innego Apple ID):
 
-Ustawienia → zarządzanie danymi → **Importuj z LiveContainera** → wskaż folder, który zawiera `Applications` → zamknij i otwórz SpinStore.
+Ustawienia → Zarządzanie Danymi → **Importuj z LiveContainera** → wskaż folder, który zawiera `Applications` → zamknij i otwórz SpinStore.
 
 Import niczego nie nadpisuje. Zapisane logowania (pęk kluczy) nie są kopiowane.
 
