@@ -1,6 +1,8 @@
 # copy lc
-wget https://github.com/LiveContainer/dylibify/releases/download/1.0/dylibify
-chmod +x dylibify
+# the released dylibify binary is arm64 only, so build it for this runner from pinned source
+git clone -q https://github.com/LiveContainer/dylibify dylibify-src
+git -C dylibify-src checkout -q 5daf713df9fb07724510490c88aa8e00061be14a
+clang dylibify-src/main.m -framework Foundation -fobjc-arc -o dylibify
 brew install ldid
 
 # move lc to working folder
