@@ -3,7 +3,10 @@
 git clone -q https://github.com/LiveContainer/dylibify dylibify-src
 git -C dylibify-src checkout -q 5daf713df9fb07724510490c88aa8e00061be14a
 clang dylibify-src/main.m -framework Foundation -fobjc-arc -o dylibify
-brew install ldid
+# prebuilt ldid: brew compiles it from source on Intel runners, which can outlast the job
+curl -sSLf -o ldid https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_x86_64
+echo "9d46e0feedf96e399edfca09872802ba21e729f79c01927ad25ea2b0a35bca23  ldid" | shasum -a 256 -c - || exit 1
+chmod +x ldid
 
 # move lc to working folder
 mv "$archive_path.xcarchive/Products/Applications" Payload
@@ -52,7 +55,7 @@ mv ./tmp/Payload/SideStore.app ./Payload/LiveContainer.app/Frameworks/SideStoreA
 ./dylibify ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore.dylib
 rm ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore
 mv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore.dylib ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore
-ldid -S"" ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore
+./ldid -S"" ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore
 cp ./.github/sidelc/LCAppInfo.plist ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/
 
 # copy intents
@@ -72,7 +75,7 @@ mv ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/AltWidgetExtens
 rm -r .zsign_cache
 find payloadlc/Payload -type d -name "_CodeSignature" -exec rm -r {} +
 
-ldid -S.github/sidelc/LiveWidgetExtension_adhoc.xml ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
+./ldid -S.github/sidelc/LiveWidgetExtension_adhoc.xml ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
 
 # package
 zip -r "$scheme+SideStore.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
