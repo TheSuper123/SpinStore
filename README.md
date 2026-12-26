@@ -15,7 +15,55 @@ SpinStore to zmodyfikowany [LiveContainer](https://github.com/LiveContainer/Live
 - Wbudowany SideStore bierze aktualizacje z wydań tego repozytorium, więc oficjalny LiveContainer nie nadpisze SpinStore przez to źródło.
 - Identyfikator aplikacji celowo pozostał `com.kdt.livecontainer`. Dzięki temu SpinStore instaluje się **na** istniejącego LiveContainera i zachowuje dane, a SideInstaller rozpoznaje go i sam przekazuje plik parowania.
 
-## Instalacja
+## Instalacja prosto z GitHuba (bez SideStore, bez komputera)
+
+iPhone instaluje z linku tylko aplikacje podpisane certyfikatem, któremu ufa dla Twojego urządzenia. Tu potrzebne jest **płatne konto Apple Developer (99 USD rocznie)**. Z darmowym Apple ID tej drogi nie ma.
+
+> Ta ścieżka nie została sprawdzona z prawdziwym certyfikatem ani na urządzeniu. CI ćwiczy sam skrypt podpisywania bez certyfikatu.
+>
+> Repozytorium jest publiczne: w wydanym IPA każdy zobaczy **UDID Twojego iPhone'a i nazwę z certyfikatu**.
+
+### Jednorazowe przygotowanie (w Safari na iPhonie)
+
+1. Kup członkostwo na [developer.apple.com](https://developer.apple.com/programs/).
+2. Utwórz klucz i żądanie certyfikatu, np. w aplikacji a-Shell z App Store:
+   ```sh
+   openssl req -new -newkey rsa:2048 -nodes -keyout spin.key -out spin.csr -subj "/CN=SpinStore"
+   ```
+3. W [Certificates](https://developer.apple.com/account/resources/certificates/list) utwórz **Apple Development** z pliku `spin.csr` i pobierz `.cer`.
+4. Zrób z nich `.p12` (podmień nazwę `development.cer`, jeśli jest inna; podaj własne hasło):
+   ```sh
+   openssl x509 -inform der -in development.cer -out spin.pem
+   ```
+   ```sh
+   openssl pkcs12 -export -legacy -inkey spin.key -in spin.pem -out spin.p12
+   ```
+   Jeśli `openssl` nie zna opcji `-legacy`, usuń ją.
+5. W [Devices](https://developer.apple.com/account/resources/devices/list) dodaj UDID iPhone'a.
+6. W [Identifiers](https://developer.apple.com/account/resources/identifiers/list) nic nie dodawaj. W [Profiles](https://developer.apple.com/account/resources/profiles/list) utwórz **iOS App Development**, z App ID **Wildcard (\*)**, swoim certyfikatem i urządzeniem. Jeśli wildcarda nie ma na liście, utwórz go najpierw w Identifiers jako `*`.
+7. Zamień pliki na tekst:
+   ```sh
+   base64 spin.p12 > p12.txt
+   ```
+   ```sh
+   base64 *.mobileprovision > profile.txt
+   ```
+8. W GitHubie: repozytorium → Settings → Secrets and variables → Actions → dodaj `APPLE_P12_BASE64` (zawartość p12.txt), `APPLE_P12_PASSWORD` i `APPLE_PROFILE_BASE64` (profile.txt).
+9. Actions → ostatni przebieg „SpinStore release” → **Re-run all jobs**.
+
+### Instalacja
+
+1. Ustawienia → Prywatność i ochrona → **Tryb dewelopera** → włącz.
+2. Wklej w Safari i potwierdź **Zainstaluj**:
+   ```
+   itms-services://?action=download-manifest&url=https://github.com/TheSuper123/SpinStore/releases/latest/download/manifest.plist
+   ```
+3. W SpinStore: Ustawienia → **Importuj certyfikat** → wybierz `spin.p12` i wpisz hasło.
+
+Podpis jest ważny, dopóki ważny jest profil (zwykle rok). Potem powtórz kroki 6–9 i zainstaluj ponownie z tego samego linku. Ta wersja nie ma SideStore ani rozszerzenia udostępniania. Dane ze starego LiveContainera przenieś przyciskiem importu (patrz niżej).
+
+## Instalacja bez płatnego konta (wymaga SideStore)
+
 
 iPhone nie zainstaluje IPA prosto z Safari. Wybierz drogę, która pasuje do Twojej sytuacji. Żadna z dwóch pierwszych nie wymaga komputera, iLoadera ani AltServera.
 

@@ -37,6 +37,12 @@ jobs:
           grep -q "Frameworks/SideStoreApp.framework/SideStore$" contents.txt
           grep -q "Frameworks/SideStoreSupport.framework/" contents.txt
           mv "LiveContainer+SideStore.ipa" SpinStore.ipa
+      - name: Sign for direct installation (no SideStore)
+        env:
+          P12_BASE64: ${{ secrets.APPLE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.APPLE_PROFILE_BASE64 }}
+        run: bash .github/direct_install.sh "spinstore-${GITHUB_RUN_NUMBER}"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,6 +50,8 @@ jobs:
           tag="spinstore-${GITHUB_RUN_NUMBER}"
           python3 .github/make_source.py SpinStore.ipa "$tag" apps.json
           shasum -a 256 SpinStore.ipa > SpinStore.ipa.sha256
-          gh release create "$tag" SpinStore.ipa SpinStore.ipa.sha256 apps.json \
+          extra=()
+          if [[ -f SpinStore-signed.ipa ]]; then extra=(SpinStore-signed.ipa manifest.plist); fi
+          gh release create "$tag" SpinStore.ipa SpinStore.ipa.sha256 apps.json ${extra[@]+"${extra[@]}"} \
             --target "$GITHUB_SHA" --title "SpinStore build $GITHUB_RUN_NUMBER" --latest \
             --notes "Instrukcja instalacji: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md"
