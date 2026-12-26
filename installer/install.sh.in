@@ -1,0 +1,41 @@
+#!/bin/sh
+# SpinStore installer for a-Shell / a-Shell mini (based on BariStore, MIT):
+#   curl -fsSL https://github.com/TheSuper123/SpinStore/releases/latest/download/spinstall.sh | sh
+# Puts the program in Documents/.baristore/app and the `spinstall` command in
+# Documents/bin. The download must match SHA256 below. Nothing outside those two
+# places is touched. No `exit` and no `cd`: a-Shell would keep their effect.
+SHA256=@SHA256@
+URL="${SPINSTALL_URL:-@URL@}"
+DOCS="$HOME/Documents"
+APP="$DOCS/.baristore/app"
+WORK="$DOCS/.baristore/install"
+ok=1
+if [ "$TERM_PROGRAM" != "a-Shell" ]; then
+  echo "Run this line in a-Shell or a-Shell mini (free on the App Store)."
+  ok=0
+fi
+if [ "$ok" = 1 ]; then
+  rm -rf "$WORK"
+  mkdir -p "$WORK" "$DOCS/bin" || ok=0
+fi
+if [ "$ok" = 1 ]; then
+  echo "Downloading SpinStore installer..."
+  curl -fsSL -o "$WORK/spinstall.tar.gz" "$URL" || { echo "Download failed. Check the connection."; ok=0; }
+fi
+if [ "$ok" = 1 ]; then
+  printf '%s\n' 'import hashlib, sys' \
+    'sys.exit(0 if hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() == sys.argv[2] else 1)' > "$WORK/check.py"
+  python3 "$WORK/check.py" "$WORK/spinstall.tar.gz" "$SHA256" || { echo "Checksum mismatch: nothing was installed."; ok=0; }
+fi
+if [ "$ok" = 1 ]; then
+  tar -xzf "$WORK/spinstall.tar.gz" -C "$WORK" && python3 "$WORK/baristore/validate.py" || { echo "The download is damaged."; ok=0; }
+fi
+if [ "$ok" = 1 ]; then
+  rm -rf "$APP"
+  mkdir -p "$APP" && mv "$WORK/baristore" "$APP/baristore" &&
+    cp "$APP/baristore/command.py" "$DOCS/bin/spinstall" && chmod 755 "$DOCS/bin/spinstall" || ok=0
+fi
+rm -rf "$WORK"
+if [ "$ok" = 1 ]; then
+  printf '\nInstalled. Type  spinstall  and press Return.\n'
+fi

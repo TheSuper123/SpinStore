@@ -50,8 +50,9 @@ jobs:
           tag="spinstore-${GITHUB_RUN_NUMBER}"
           python3 .github/make_source.py SpinStore.ipa "$tag" apps.json
           shasum -a 256 SpinStore.ipa > SpinStore.ipa.sha256
+          python3 installer/build.py "$tag" installer-out
           extra=()
           if [[ -f SpinStore-signed.ipa ]]; then extra=(SpinStore-signed.ipa manifest.plist); fi
-          gh release create "$tag" SpinStore.ipa SpinStore.ipa.sha256 apps.json ${extra[@]+"${extra[@]}"} \
+          gh release create "$tag" SpinStore.ipa SpinStore.ipa.sha256 apps.json installer-out/spinstall.sh installer-out/spinstall.tar.gz ${extra[@]+"${extra[@]}"} \
             --target "$GITHUB_SHA" --title "SpinStore build $GITHUB_RUN_NUMBER" --latest \
             --notes "Instrukcja instalacji: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md"

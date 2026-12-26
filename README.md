@@ -15,6 +15,30 @@ SpinStore to zmodyfikowany [LiveContainer](https://github.com/LiveContainer/Live
 - Wbudowany SideStore bierze aktualizacje z wydań tego repozytorium, więc oficjalny LiveContainer nie nadpisze SpinStore przez to źródło.
 - Identyfikator aplikacji celowo pozostał `com.kdt.livecontainer`. Dzięki temu SpinStore instaluje się **na** istniejącego LiveContainera i zachowuje dane, a SideInstaller rozpoznaje go i sam przekazuje plik parowania.
 
+## Instalacja naszym instalatorem (za darmo, bez komputera)
+
+Działa w darmowej aplikacji **a-Shell** z darmowym Apple ID. Potrzebne: iOS 27 lub nowszy (na iOS 17.4–26 trzeba raz utworzyć na komputerze plik parowania, [jak](https://github.com/barismd/BariStore/blob/main/docs/pairing.md#below-ios-27-a-file-from-a-computer)) i Wi-Fi.
+
+> Nie testowano na iPhonie. Instalator prosi o hasło Apple ID. **Użyj osobnego Apple ID.** Jeśli masz już LiveContainera, najpierw zrób kopię (krok 0 niżej): SpinStore zainstalowany z tym samym Apple ID może go zastąpić. Darmowe konto pozwala na 3 aplikacje naraz.
+
+1. Z App Store zainstaluj [a-Shell mini](https://apps.apple.com/app/id1543537943) i [Clash Mi](https://apps.apple.com/app/id6744321968).
+2. W Clash Mi → **Add Profile Link** → wklej, wybierz profil i połącz:
+   ```
+   https://raw.githubusercontent.com/TheSuper123/SpinStore/claude/compassionate-fermat-s89doy/installer/loopback.yaml
+   ```
+   (LocalDevVPN, jeśli go masz, też działa.)
+3. Włącz **Tryb dewelopera** (Ustawienia → Prywatność i ochrona). Jeśli go nie widać, pojawi się podczas parowania.
+4. W a-Shell mini:
+   ```sh
+   curl -fsSL https://github.com/TheSuper123/SpinStore/releases/latest/download/spinstall.sh | sh
+   ```
+5. Wpisz `spinstall`. Otworzy się strona po angielsku (nazywa się jeszcze BariStore): przejdź parowanie i logowanie, a potem zainstaluj **SpinStore**.
+6. Zaufaj kontu w Ustawienia → Ogólne → VPN i zarządzanie urządzeniem. Otwórz SpinStore i w Ustawieniach zaimportuj certyfikat z SideStore, jeśli nie zrobił tego instalator.
+
+Podpis wygasa po 7 dniach: włącz tunel i przed tym terminem wpisz `spinstall refresh`.
+
+Instalator to [BariStore](https://github.com/barismd/BariStore) (MIT, commit `435d196`) ze zmianami z [patch.py](installer/patch.py): bez samoaktualizacji od autora, bez zdalnej listy serwerów anisette i katalogu modułów, z jednym źródłem aplikacji (SpinStore). Hasło nie jest wysyłane (logowanie SRP); dane identyfikacyjne urządzenia trafiają do publicznych serwerów anisette. Pełnego audytu kodu nie było.
+
 ## Instalacja prosto z GitHuba (bez SideStore, bez komputera)
 
 iPhone instaluje z linku tylko aplikacje podpisane certyfikatem, któremu ufa dla Twojego urządzenia. Tu potrzebne jest **płatne konto Apple Developer (99 USD rocznie)**. Z darmowym Apple ID tej drogi nie ma.
